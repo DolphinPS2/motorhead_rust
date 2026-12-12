@@ -854,6 +854,8 @@ fn ui_font() -> &'static ab_glyph::FontVec {
     static FONT: OnceLock<ab_glyph::FontVec> = OnceLock::new();
     FONT.get_or_init(|| {
         let paths = [
+            "C:\Windows\Fonts\segoeuib.ttf",
+            "C:\Windows\Fonts\arialbd.ttf",
             "/usr/share/fonts/noto/NotoSans-SemiBold.ttf",
             "/usr/share/fonts/noto/NotoSans-Bold.ttf",
             "/usr/share/fonts/TTF/LiberationSans-Bold.ttf",

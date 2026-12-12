@@ -113,5 +113,45 @@ cp -f "$ROOT/compat/motorhead-rust.png" "$APPDIR/.DirIcon"
     ARCH=x86_64 appimagetool "$APPDIR" "$OUT/${PKG}-${VER}-x86_64.AppImage"
 fi
 
+
+# 6. Snap package (.snap via mksquashfs)
+if command -v mksquashfs >/dev/null 2>&1; then
+    SNAPDIR="$TMP/snap_root"
+    mkdir -p "$SNAPDIR/meta/gui"
+    cp -a "$FHS/usr" "$SNAPDIR/"
+    cp -f "$ROOT/snap/gui/motorhead-rust.desktop" "$SNAPDIR/meta/gui/"
+    cp -f "$ROOT/snap/gui/motorhead-rust.svg" "$SNAPDIR/meta/gui/"
+    cp -f "$ROOT/compat/motorhead-rust.png" "$SNAPDIR/meta/gui/"
+    cat > "$SNAPDIR/meta/snap.yaml" << SNAPEOF
+name: motorhead-rust
+version: "$VER"
+summary: Native Rust port of Motorhead (1998) with RU/EN Launcher
+description: |
+  Native Rust port of Motorhead (1998) with bilingual RU/EN launcher,
+  12 themes, HiDPI F10 menu, and system tray integration.
+grade: stable
+confinement: strict
+base: core24
+architectures:
+  - amd64
+apps:
+  motorhead-rust:
+    command: usr/bin/motorhead-rust
+    desktop: meta/gui/motorhead-rust.desktop
+    plugs:
+      - home
+      - network
+      - network-bind
+      - x11
+      - wayland
+      - desktop
+      - desktop-legacy
+      - unity7
+      - opengl
+      - audio-playback
+SNAPEOF
+    mksquashfs "$SNAPDIR" "$OUT/${PKG}_${VER}_amd64.snap" -noappend -no-xattrs -comp xz -all-root >/dev/null
+fi
+
 rm -rf "$TMP"
 ls -lh "$OUT"

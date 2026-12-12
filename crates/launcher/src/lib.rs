@@ -64,7 +64,7 @@ impl Launcher {
 
 /// Open the launcher's window; returns when it is closed.
 fn xdg_cfg() -> PathBuf {
-    let b = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"));
+    let b = std::env::var_os("APPDATA").or_else(|| std::env::var_os("XDG_CONFIG_HOME")).map(PathBuf::from).unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"));
     let d = b.join("motorhead-rust");
     let _ = std::fs::create_dir_all(&d);
     d

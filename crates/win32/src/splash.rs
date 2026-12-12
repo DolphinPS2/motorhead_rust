@@ -429,7 +429,9 @@ mod unix {
         use std::sync::OnceLock;
         static FONT: OnceLock<ab_glyph::FontVec> = OnceLock::new();
         FONT.get_or_init(|| {
-            for p in ["/usr/share/fonts/noto/NotoSans-SemiBold.ttf", "/usr/share/fonts/noto/NotoSans-Bold.ttf", "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/TTF/LiberationSans-Bold.ttf"] {
+            for p in ["C:\Windows\Fonts\segoeuib.ttf",
+            "C:\Windows\Fonts\arialbd.ttf",
+            "/usr/share/fonts/noto/NotoSans-SemiBold.ttf", "/usr/share/fonts/noto/NotoSans-Bold.ttf", "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/TTF/LiberationSans-Bold.ttf"] {
                 if let Ok(b) = std::fs::read(p) { if let Ok(f) = ab_glyph::FontVec::try_from_vec(b) { return f; } }
             }
             panic!("No TTF font found");
