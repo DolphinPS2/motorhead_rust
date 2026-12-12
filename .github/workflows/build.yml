@@ -35,9 +35,10 @@ jobs:
           Copy-Item target/release/motorhead.exe, launcher/target/release/motorhead-launcher.exe dist/win_stage/
           & "C:/Program Files (x86)/Inno Setup 6/ISCC.exe" compat/windows_installer.iss
           Move-Item -Force dist/releases/motorhead-rust-*-windows-setup.exe .
-      - name: Upload Windows assets to Release
+      - name: Publish Windows assets to Release
         if: github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release upload "$VERSION" motorhead-*.zip motorhead-rust-*-windows-setup.exe --clobber
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            motorhead-*.zip
+            motorhead-rust-*-windows-setup.exe
