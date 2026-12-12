@@ -140,7 +140,7 @@ impl Game for MyGame {
         // the port's settings menu (F10)
         vec![
             options::Page {
-                title: "Display",
+                title: "Экран",
                 rows: vec![
                     options::fullscreen(),
                     options::window_size(),
@@ -154,12 +154,12 @@ impl Game for MyGame {
                 .collect(),
             },
             options::Page {
-                title: "Gamepad",
+                title: "Геймпад",
                 rows: pad::options(),
             },
             // optional improvements beyond the original's look
             options::Page {
-                title: "Advanced",
+                title: "Дополнительно",
                 rows: vec![options::texture_lod(), options::soft_lights()],
             },
         ]

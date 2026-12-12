@@ -145,7 +145,7 @@ impl Look for MotorheadLook {
         }
 
         // right: what this is, the version in amber
-        let what = italic(p, "LAUNCHER", 15.0, TEXT_DIM);
+        let what = italic(p, "ЛАУНЧЕР", 15.0, TEXT_DIM);
         let ver = italic(p, &format!("v{version}"), 15.0, AMBER);
         let y = rect.top() + 10.0;
         let vx = rect.right() - ver.size().x - 4.0;

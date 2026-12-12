@@ -117,7 +117,7 @@ impl Row {
         Row::choice(
             name,
             note,
-            move || (vec!["Off".into(), "On".into()], get() as usize),
+            move || (vec!["Выкл".into(), "Вкл".into()], get() as usize),
             move |k| set(k == 1),
         )
     }
@@ -136,7 +136,7 @@ impl Row {
         match &self.kind {
             Kind::Choice(get, _) => Some(get()),
             Kind::Fullscreen => Some((
-                vec!["Off".into(), "On".into()],
+                vec!["Выкл".into(), "Вкл".into()],
                 display::fullscreen() as usize,
             )),
             Kind::WindowSize => Some(size_choices(display)),
@@ -162,8 +162,8 @@ impl Row {
 /// The framework's own rows, for a game's display page.
 pub fn fullscreen() -> Row {
     Row {
-        name: "Fullscreen",
-        note: "Borderless over the whole display (Alt+Enter too)",
+        name: "Полный экран",
+        note: "Без рамок на весь экран (также Alt+Enter)",
         kind: Kind::Fullscreen,
         run_only: false,
     }
@@ -171,8 +171,8 @@ pub fn fullscreen() -> Row {
 
 pub fn window_size() -> Row {
     Row {
-        name: "Resolution",
-        note: "The window's size and what is drawn at. Auto: the window's",
+        name: "Разрешение",
+        note: "Размер окна и рендера. Авто: по размеру окна",
         kind: Kind::WindowSize,
         run_only: false,
     }
@@ -180,13 +180,13 @@ pub fn window_size() -> Row {
 
 pub fn anti_aliasing() -> Row {
     Row::choice(
-        "Anti-aliasing",
-        "Smooth edges (multisampling)",
+        "Сглаживание",
+        "Сглаживание краёв (MSAA)",
         || {
             let c = glide::MSAA_CHOICES;
             let text = |n: u32| {
                 if n == 0 {
-                    "Off".into()
+                    "Выкл".into()
                 } else {
                     format!("{n}x")
                 }
@@ -200,14 +200,14 @@ pub fn anti_aliasing() -> Row {
 
 pub fn textures() -> Row {
     Row::choice(
-        "Textures",
-        "Filtering of the textures the game filters",
+        "Текстуры",
+        "Фильтрация текстур трассы и машин",
         || {
             let c = glide::FILTER_CHOICES;
             let text = |n: u32| match n {
-                0 => "Original".to_string(),
-                1 => "Trilinear".into(),
-                n => format!("Anisotropic {n}x"),
+                0 => "Оригинал".to_string(),
+                1 => "Трилинейная".into(),
+                n => format!("Анизотропная {n}x"),
             };
             let cur = c.iter().position(|&n| n == glide::filtering()).unwrap_or(0);
             (c.iter().map(|&n| text(n)).collect(), cur)
@@ -219,10 +219,10 @@ pub fn textures() -> Row {
 /// How sharp textures stay in the distance (a mipmap bias, `glide::texture_lod`).
 pub fn texture_lod() -> Row {
     Row::choice(
-        "Distance sharpness",
-        "Textures sharp further away (trilinear and anisotropic only)",
+        "Чёткость вдалеке",
+        "Резкость дороги вдалеке (только с фильтрацией)",
         || {
-            let names = ["Original", "Sharper", "Much sharper", "Sharpest"];
+            let names = ["Оригинал", "Sharper", "Much sharper", "Sharpest"];
             let c = glide::LOD_CHOICES;
             let cur = c.iter().position(|&n| n == glide::texture_lod()).unwrap_or(0);
             (c.iter().map(|&n| names[n as usize].to_string()).collect(), cur)
@@ -234,8 +234,8 @@ pub fn texture_lod() -> Row {
 /// Added lights screened instead of summed (`glide::SOFT_LIGHTS`).
 pub fn soft_lights() -> Row {
     Row::on_off(
-        "Soft lights",
-        "Many lights on one spot do not burn out to white",
+        "Мягкие блики",
+        "Фары и фонари не засвечивают экран в белое пятно",
         || glide::SOFT_LIGHTS.get(),
         |on| glide::SOFT_LIGHTS.set(on),
     )
@@ -243,7 +243,7 @@ pub fn soft_lights() -> Row {
 
 pub fn frame_rate_display() -> Row {
     Row::on_off(
-        "Frame rate display",
+        "Счётчик FPS",
         "Pictures a second in the corner (its key too)",
         stats::on,
         |on| {
@@ -295,7 +295,7 @@ fn size_choices(display: (u32, u32)) -> (Vec<String>, usize) {
     let v = window_sizes(display);
     let cur = display::chosen();
     let k = v.iter().position(|&z| z == cur).unwrap_or(0);
-    let text = |z: &Option<(u32, u32)>| z.map_or("Auto".into(), |(w, h)| format!("{w}x{h}"));
+    let text = |z: &Option<(u32, u32)>| z.map_or("Авто".into(), |(w, h)| format!("{w}x{h}"));
     (v.iter().map(text).collect(), k)
 }
 
@@ -356,7 +356,7 @@ impl Menu {
     fn choices(&self, r: &Row) -> (Vec<String>, usize) {
         match &r.kind {
             Kind::Choice(get, _) => get(),
-            Kind::Fullscreen => (vec!["Off".into(), "On".into()], self.fullscreen as usize),
+            Kind::Fullscreen => (vec!["Выкл".into(), "Вкл".into()], self.fullscreen as usize),
             Kind::WindowSize => size_choices(self.display),
             Kind::Bind(..) | Kind::Learn(..) => (Vec::new(), 0),
         }
@@ -795,35 +795,62 @@ impl Canvas {
         self.fill([r[2] - 1, r[1] + 1, r[2], r[3] - 1], c);
     }
 
-    /// Text at `scale` with its top left at (x, y).
-    fn text(&mut self, mut x: i32, y: i32, s: &str, c: u32, scale: i32) {
+    /// Smooth TrueType text with Cyrillic & gamepad symbol support.
+    fn text(&mut self, x: i32, y: i32, s: &str, c: u32, scale: i32) {
+        use ab_glyph::{Font, PxScale, ScaleFont, point};
+        let font = ui_font();
+        let px = (scale as f32 * 8.5).max(11.0);
+        let sf = font.as_scaled(PxScale::from(px));
+        let mut pen = x as f32;
+        let base = y as f32 + sf.ascent().round() - 1.0;
+        let a_base = (c >> 24) as f32;
+        let rgb = c & 0x00ff_ffff;
         for ch in s.chars() {
-            let Some((g, l, w)) = glyph(ch) else {
-                x += 3 * scale;
-                continue;
-            };
-            for (row, bits) in g.iter().enumerate() {
-                for col in l..l + w {
-                    if bits >> col & 1 != 0 {
-                        let (px, py) = (x + (col - l) * scale, y + row as i32 * scale);
-                        self.fill([px, py, px + scale, py + scale], c);
+            let id = sf.glyph_id(ch);
+            let glyph = id.with_scale_and_position(PxScale::from(px), point(pen, base));
+            if let Some(o) = font.outline_glyph(glyph) {
+                let r = o.px_bounds();
+                o.draw(|gx, gy, cov| {
+                    if cov > 0.02 {
+                        let alpha = ((a_base * cov.min(1.0)).round() as u32) << 24;
+                        self.put(r.min.x as i32 + gx as i32, r.min.y as i32 + gy as i32, alpha | rgb);
                     }
-                }
+                });
             }
-            x += (w + 1) * scale;
+            pen += sf.h_advance(id);
         }
     }
 
     /// Text in a rectangle: `align` 0 left, 1 centred, 2 right; vertically centred.
     fn label(&mut self, r: [i32; 4], s: &str, c: u32, align: u8, scale: i32) {
-        let w = text_width(s) * scale;
+        let w = text_width_scaled(s, scale);
         let x = match align {
             1 => (r[0] + r[2] - w) / 2,
             2 => r[2] - w,
             _ => r[0],
         };
-        self.text(x, (r[1] + r[3] - 8 * scale) / 2 + scale, s, c, scale);
+        let h = (scale as f32 * 8.5).round() as i32;
+        self.text(x, (r[1] + r[3] - h) / 2, s, c, scale);
     }
+}
+
+fn ui_font() -> &'static ab_glyph::FontVec {
+    use std::sync::OnceLock;
+    static FONT: OnceLock<ab_glyph::FontVec> = OnceLock::new();
+    FONT.get_or_init(|| {
+        let paths = [
+            "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/noto/NotoSans-Bold.ttf",
+        ];
+        for p in paths {
+            if let Ok(bytes) = std::fs::read(p) {
+                if let Ok(f) = ab_glyph::FontVec::try_from_vec(bytes) {
+                    return f;
+                }
+            }
+        }
+        panic!("No TTF font found");
+    })
 }
 
 /// `c` (ARGB) over `p` (ARGB).
@@ -836,20 +863,10 @@ fn over(p: u32, c: u32) -> u32 {
     (a.max(p >> 24) << 24) | mix(16) | mix(8) | mix(0)
 }
 
-/// A character's glyph, its first column and width (None: blank, e.g. a space).
-fn glyph(ch: char) -> Option<(&'static [u8; 8], i32, i32)> {
-    let ch = if ch.is_ascii() { ch } else { '?' };
-    let g = GLYPHS.get((ch as u8).checked_sub(FIRST)? as usize)?;
-    let cols = g.iter().fold(0u8, |a, &b| a | b);
-    if cols == 0 {
-        return None;
-    }
-    let l = cols.trailing_zeros() as i32;
-    let r = 7 - cols.leading_zeros() as i32;
-    Some((g, l, r - l + 1))
-}
-
-fn text_width(s: &str) -> i32 {
-    let w: i32 = s.chars().map(|ch| glyph(ch).map_or(3, |g| g.2 + 1)).sum();
-    (w - 1).max(0)
+fn text_width_scaled(s: &str, scale: i32) -> i32 {
+    use ab_glyph::{Font, PxScale, ScaleFont};
+    let font = ui_font();
+    let px = (scale as f32 * 8.5).max(11.0);
+    let sf = font.as_scaled(PxScale::from(px));
+    s.chars().map(|ch| sf.h_advance(sf.glyph_id(ch))).sum::<f32>().round() as i32
 }

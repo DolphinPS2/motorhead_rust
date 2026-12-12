@@ -182,32 +182,32 @@ const fn bind(name: &'static str, value: &'static str, does: Does, default: u32)
 
 const BINDS: [Bind; 11] = [
     bind(
-        "Steer left",
+        "Поворот налево",
         "PadSteerLeft",
         Does::Task(TURN_LEFT),
         1 << DPAD_LEFT | 1 << LS_LEFT,
     ),
     bind(
-        "Steer right",
+        "Поворот направо",
         "PadSteerRight",
         Does::Task(TURN_RIGHT),
         1 << DPAD_RIGHT | 1 << LS_RIGHT,
     ),
     bind(
-        "Accelerate",
+        "Газ",
         "PadAccelerate",
         Does::Task(ACCELERATE),
         1 << RT,
     ),
-    bind("Brake", "PadBrake", Does::Task(BRAKE), 1 << LT),
-    bind("Gear up", "PadGearUp", Does::Task(GEAR_UP), 1 << RB),
-    bind("Gear down", "PadGearDown", Does::Task(GEAR_DOWN), 1 << LB),
-    bind("Hand brake", "PadHandBrake", Does::Task(HAND_BRAKE), 1 << A),
-    bind("Horn", "PadHorn", Does::Task(HORN), 1 << B),
-    bind("Rear view", "PadRearView", Does::Task(REAR_VIEW), 1 << Y),
-    bind("Next camera", "PadNextCamera", Does::NextCamera, 1 << X),
+    bind("Тормоз", "PadBrake", Does::Task(BRAKE), 1 << LT),
+    bind("Передача вверх", "PadGearUp", Does::Task(GEAR_UP), 1 << RB),
+    bind("Передача вниз", "PadGearDown", Does::Task(GEAR_DOWN), 1 << LB),
+    bind("Ручной тормоз", "PadHandBrake", Does::Task(HAND_BRAKE), 1 << A),
+    bind("Сигнал", "PadHorn", Does::Task(HORN), 1 << B),
+    bind("Вид назад", "PadRearView", Does::Task(REAR_VIEW), 1 << Y),
+    bind("Смена камеры", "PadNextCamera", Does::NextCamera, 1 << X),
     bind(
-        "Game menu",
+        "Меню паузы",
         "PadGameMenu",
         Does::Task(GAME_MENU),
         1 << START,
@@ -239,8 +239,8 @@ fn set_bound(k: usize, v: u32) {
 /// X or Delete: none), then the stick's dead zone, force feedback and road rumble.
 pub fn options() -> Vec<Row> {
     let ff = Row::on_off(
-        "Force feedback",
-        "The pad's rumble on crashes and the road",
+        "Виброотдача",
+        "Вибрация при ударах и неровностях",
         || FORCE_FEEDBACK_ON.get(),
         |on| {
             FORCE_FEEDBACK_ON.set(on);
@@ -248,8 +248,8 @@ pub fn options() -> Vec<Row> {
         },
     );
     let road = Row::choice(
-        "Road rumble",
-        "The small motor with the speed while driving (bumps always)",
+        "Вибрация дороги",
+        "Вибрация от скорости (кочки всегда)",
         || {
             (
                 ROAD_RUMBLE.iter().map(|r| r.0.into()).collect(),
@@ -262,8 +262,8 @@ pub fn options() -> Vec<Row> {
         },
     );
     let dead = Row::choice(
-        "Dead zone",
-        "Stick travel ignored around the middle. 0 for hall-effect sticks",
+        "Мёртвая зона",
+        "Порог в центре стика (0% для стиков Холла)",
         || {
             let cur = DEAD_ZONES.iter().position(|&v| v == dead_zone());
             (
@@ -277,8 +277,8 @@ pub fn options() -> Vec<Row> {
         },
     );
     let turn = Row::choice(
-        "Wheel turn",
-        "How much of the wheel's turn steers fully",
+        "Угол поворота руля",
+        "Ход руля до максимального выворота",
         || {
             let cur = WHEEL_TURNS.iter().position(|&v| v == wheel_turn());
             (
@@ -309,12 +309,12 @@ pub fn options() -> Vec<Row> {
         )
     };
     let centring = strength(
-        "Wheel centring",
+        "Центровка руля",
         "How strongly the wheel is pulled back to its middle",
         &wheel_force::CENTRING,
     );
     let effects = strength(
-        "Wheel effects",
+        "Эффекты руля",
         "How strongly crashes and the road shake the wheel",
         &wheel_force::EFFECTS,
     );
@@ -354,7 +354,7 @@ pub fn options() -> Vec<Row> {
         .map(|k| {
             Row::bind(
                 BINDS[k].name,
-                "Enter, then a pad button or stick direction to add it. X or Delete clears",
+                "Enter, затем кнопка геймпада для назначения. X или Del — очистить",
                 move || {
                     let v = bound(k);
                     let names: Vec<_> = (0..CONTROLS)

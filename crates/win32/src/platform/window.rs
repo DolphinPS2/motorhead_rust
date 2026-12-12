@@ -746,7 +746,7 @@ static OTHER_SHOWN: Mutex<Option<(glow::Texture, u32, u32, bool, f32)>> = Mutex:
 /// by the game's thread, as before).
 fn present_thread() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| recomp::config::env("PRESENT").is_none_or(|v| v != "0"))
+    *ON.get_or_init(|| cfg!(windows) && recomp::config::env("PRESENT").is_none_or(|v| v != "0"))
 }
 
 /// A picture for the present thread: what to draw, the fence of its copy and the copy's slot,
