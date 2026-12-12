@@ -56,8 +56,10 @@ jobs:
         run: cargo build --release --manifest-path launcher/Cargo.toml
       - name: Package all Linux formats
         run: |
-          mkdir -p dist/motorhead-v0.11.0-linux-x64
+          mkdir -p dist/motorhead-v0.11.0-linux-x64 dist/snap_stage/game_files
           cp -f target/release/motorhead launcher/target/release/motorhead-launcher motorhead-tray.py dist/motorhead-v0.11.0-linux-x64/
+          cp -f target/release/motorhead launcher/target/release/motorhead-launcher motorhead-tray.py README.md LICENSE dist/snap_stage/
+          cp -f dist/game_files/README.txt dist/snap_stage/game_files/
           bash compat/build_releases.sh
       - uses: actions/upload-artifact@v4
         with:
