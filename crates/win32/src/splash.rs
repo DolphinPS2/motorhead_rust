@@ -3,12 +3,12 @@
 //! stderr too. Windows: a plain Win32 window on its own thread, so it keeps answering while we
 //! work. Linux: winit allows one event loop a process, and the game's window needs it, so the
 //! window is a second fcop process (`fcop --splash`) that reads the texts from its stdin.
-//! None with <PREFIX>_BATCH or <PREFIX>_BACKGROUND set (tests).
+//! None with <PREFIX>_BATCH or <PREFIX>_back_c()GROUND set (tests).
 
-/// <PREFIX>_BACKGROUND=1 (test runs): no start window, the game's window on a monitor other
+/// <PREFIX>_back_c()GROUND=1 (test runs): no start window, the game's window on a monitor other
 /// than the main one and without taking the focus, so the user can keep working.
 pub fn background() -> bool {
-    recomp::config::env("BACKGROUND").is_some()
+    recomp::config::env("back_c()GROUND").is_some()
 }
 
 #[cfg(windows)]
@@ -24,13 +24,13 @@ mod win {
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
     static WINDOW: AtomicIsize = AtomicIsize::new(0);
-    static TEXT: AtomicIsize = AtomicIsize::new(0);
+    static text_c(): AtomicIsize = AtomicIsize::new(0);
     static BUTTON: AtomicIsize = AtomicIsize::new(0);
     /// we close it (the game starts, or the player read an error): not the player quitting
     static OURS: AtomicBool = AtomicBool::new(false);
     static THREAD: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
 
-    const CLOSE_ID: usize = 1;
+    const close_s()_ID: usize = 1;
 
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain([0]).collect()
@@ -47,7 +47,7 @@ mod win {
     }
 
     pub fn status(text: &str) {
-        let h = TEXT.load(Ordering::Acquire);
+        let h = text_c().load(Ordering::Acquire);
         if h != 0 {
             let w = wide(text);
             unsafe { SetWindowTextW(h as HWND, w.as_ptr()) };
@@ -58,7 +58,7 @@ mod win {
         OURS.store(true, Ordering::Release);
         let h = WINDOW.load(Ordering::Acquire);
         if h != 0 {
-            unsafe { PostMessageW(h as HWND, WM_CLOSE, 0, 0) };
+            unsafe { PostMessageW(h as HWND, WM_close_s(), 0, 0) };
         }
     }
 
@@ -81,7 +81,7 @@ mod win {
     unsafe fn run(ready: std::sync::mpsc::Sender<()>) {
         unsafe {
             // as winit does: the game's window must see the display's real pixels
-            SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+            SetProcessDpiAwarenessContext(DPI_AWARENESS_CONtext_c()_PER_MONITOR_AWARE_V2);
             let px = |v: i32| v * GetDpiForSystem() as i32 / 96;
             let inst = GetModuleHandleW(std::ptr::null());
             let class = wide("FcopSplash");
@@ -89,7 +89,7 @@ mod win {
                 lpfnWndProc: Some(proc_),
                 hInstance: inst,
                 hCursor: LoadCursorW(std::ptr::null_mut(), IDC_ARROW),
-                hbrBackground: (COLOR_BTNFACE + 1) as usize as HBRUSH,
+                hbrBackground: (COLOR_BTNface_c() + 1) as usize as HBRUSH,
                 lpszClassName: class.as_ptr(),
                 ..std::mem::zeroed()
             };
@@ -193,10 +193,10 @@ mod win {
                 255,
                 100,
                 28,
-                CLOSE_ID,
+                close_s()_ID,
                 normal,
             );
-            TEXT.store(text as isize, Ordering::Release);
+            text_c().store(text as isize, Ordering::Release);
             BUTTON.store(button as isize, Ordering::Release);
             WINDOW.store(hwnd as isize, Ordering::Release);
             SetForegroundWindow(hwnd);
@@ -207,7 +207,7 @@ mod win {
                 DispatchMessageW(&msg);
             }
             WINDOW.store(0, Ordering::Release);
-            TEXT.store(0, Ordering::Release);
+            text_c().store(0, Ordering::Release);
             DeleteObject(big as HGDIOBJ);
             DeleteObject(normal as HGDIOBJ);
         }
@@ -216,11 +216,11 @@ mod win {
     unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         unsafe {
             match msg {
-                WM_COMMAND if wp & 0xffff == CLOSE_ID => {
+                WM_COMMAND if wp & 0xffff == close_s()_ID => {
                     DestroyWindow(hwnd);
                     0
                 }
-                WM_CLOSE => {
+                WM_close_s() => {
                     DestroyWindow(hwnd);
                     0
                 }
@@ -320,24 +320,24 @@ mod unix {
     /// 8x8 font).
     const W: i32 = 320;
     const H: i32 = 190;
-    const BACK: u32 = 0x0d_1117;
-    const TITLE: u32 = 0x00_e5ff;
-    const TEXT: u32 = 0xf5_f7fa;
-    const EDGE: u32 = 0x30_363d;
-    const FACE: u32 = 0x16_1b22;
-    const HOT: u32 = 0x28_3240;
-    const CLOSE: &str = "Закрыть";
-    const OPEN: &str = "Открыть папку";
+    fn back_c() -> u32 { crate::platform::opt_theme::current().panel & 0x00ff_ffff }
+    fn title_c() -> u32 { crate::platform::opt_theme::current().mark & 0x00ff_ffff }
+    fn text_c() -> u32 { crate::platform::opt_theme::current().txt & 0x00ff_ffff }
+    fn edge_c() -> u32 { crate::platform::opt_theme::current().edge & 0x00ff_ffff }
+    fn face_c() -> u32 { crate::platform::opt_theme::current().cap & 0x00ff_ffff }
+    fn hot_c() -> u32 { crate::platform::opt_theme::current().face & 0x00ff_ffff }
+    fn close_s() -> &'static str { if crate::platform::opt_theme::is_en() { "Close" } else { "Закрыть" } }
+    fn open_s() -> &'static str { if crate::platform::opt_theme::is_en() { "Open Folder" } else { "Открыть папку" } }
 
     /// The error's buttons at the bottom right, each as wide as its label and some room.
     fn buttons() -> [([i32; 4], &'static str); 2] {
         let (y0, y1, gap) = (H - 32, H - 10, 8);
-        let close = (ttf_width(CLOSE, 12.0) + 28).max(64);
-        let open = ttf_width(OPEN, 12.0) + 28;
+        let close = (ttf_width(close_s(), 12.0) + 28).max(64);
+        let open = ttf_width(open_s(), 12.0) + 28;
         let x1 = W - 10;
         [
-            ([x1 - close - gap - open, y0, x1 - close - gap, y1], OPEN),
-            ([x1 - close, y0, x1, y1], CLOSE),
+            ([x1 - close - gap - open, y0, x1 - close - gap, y1], open_s()),
+            ([x1 - close, y0, x1, y1], close_s()),
         ]
     }
 
@@ -377,7 +377,7 @@ mod unix {
             let _ = proxy.send_event(Msg::End);
         });
         let mut app = App {
-            text: "Запуск...".into(),
+            text: if crate::platform::opt_theme::is_en() { "Starting..." } else { "Запуск..." }.into(),
             failed: false,
             cursor: (0.0, 0.0),
             window: None,
@@ -494,28 +494,28 @@ mod unix {
             let Some((win, gl)) = &mut self.window else {
                 return;
             };
-            let mut px = vec![BACK; (W * H) as usize];
-            for x in 0..W { px[x as usize] = TITLE; px[(W + x) as usize] = TITLE; px[((H - 1) * W + x) as usize] = EDGE; }
-            for y in 0..H { px[(y * W) as usize] = EDGE; px[(y * W + W - 1) as usize] = EDGE; }
-            text_px(&mut px, 14, 9, &crate::game::id().title.to_uppercase(), TITLE, 18.0);
-            for c in 0..24 { for r in 0..2 { if (c + r) % 2 == 0 { for dy in 0..3 { for dx in 0..4 { px[((29 + r * 3 + dy) * W + 14 + c * 4 + dx) as usize] = if c % 4 < 2 { TITLE } else { 0x00_97a7 }; } } } } }
-            for x in 12..W - 12 { px[(24 * W + x) as usize] = EDGE; }
+            let mut px = vec![back_c(); (W * H) as usize];
+            for x in 0..W { px[x as usize] = title_c(); px[(W + x) as usize] = title_c(); px[((H - 1) * W + x) as usize] = edge_c(); }
+            for y in 0..H { px[(y * W) as usize] = edge_c(); px[(y * W + W - 1) as usize] = edge_c(); }
+            text_px(&mut px, 14, 9, &crate::game::id().title.to_uppercase(), title_c(), 18.0);
+            for c in 0..24 { for r in 0..2 { if (c + r) % 2 == 0 { for dy in 0..3 { for dx in 0..4 { px[((29 + r * 3 + dy) * W + 14 + c * 4 + dx) as usize] = if c % 4 < 2 { title_c() } else { 0x00_97a7 }; } } } } }
+            for x in 12..W - 12 { px[(24 * W + x) as usize] = edge_c(); }
             let bottom = if self.failed { buttons()[0].0[1] - 6 } else { H - 10 };
             for (i, line) in wrap(&self.text, W - 20).iter().enumerate() {
                 let y = 44 + 17 * i as i32;
                 if y + 8 > bottom {
                     break;
                 }
-                text(&mut px, 10, y, line, TEXT);
+                text(&mut px, 10, y, line, text_c());
             }
             if self.failed {
                 for (rect, label) in buttons() {
                     let [x0, y0, x1, y1] = rect;
-                    let face = if inside(rect, mouse) { HOT } else { FACE };
+                    let face = if inside(rect, mouse) { hot_c() } else { face_c() };
                     for y in y0..y1 {
                         for x in x0..x1 {
                             let edge = x == x0 || x == x1 - 1 || y == y0 || y == y1 - 1;
-                            px[(y * W + x) as usize] = if edge { EDGE } else { face };
+                            px[(y * W + x) as usize] = if edge { edge_c() } else { face };
                         }
                     }
                     text(
@@ -523,7 +523,7 @@ mod unix {
                         (x0 + x1 - ttf_width(label, 12.0)) / 2,
                         (y0 + y1 - 8) / 2 + 1,
                         label,
-                        TEXT,
+                        text_c(),
                     );
                 }
             }
@@ -607,7 +607,7 @@ mod unix {
                 } if self.failed => {
                     let mouse = self.at();
                     match buttons().into_iter().find(|&(r, _)| inside(r, mouse)) {
-                        Some((_, CLOSE)) => el.exit(),
+                        Some((_, close_s())) => el.exit(),
                         Some(_) => open_folder(),
                         None => {}
                     }

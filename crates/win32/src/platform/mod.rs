@@ -29,6 +29,7 @@ pub mod menu;
 pub mod menupad;
 pub mod misc;
 pub mod module;
+pub(crate) mod opt_theme;
 pub mod options;
 pub mod record;
 pub mod sample;

@@ -13,6 +13,8 @@
 //! next to the program.
 
 use crate::game::{self, Game};
+fn run_en() -> bool { std::fs::read_to_string(std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config/motorhead-rust/lang.txt")).unwrap_or_default().trim().eq_ignore_ascii_case("EN") }
+
 use crate::{platform, setup, splash};
 use recomp::discover::{Code, Program};
 use recomp::image::Image;
@@ -81,7 +83,7 @@ fn start() -> u32 {
     let g = game::game();
     let id = game::id();
     splash::show();
-    splash::status("Поиск файлов игры...");
+    splash::status(if run_en() { "Looking for the game..." } else { "Поиск файлов игры..." });
     let found = match std::env::args().nth(1) {
         Some(p) => setup::check(Path::new(&p)).map(|_| PathBuf::from(p)),
         None => setup::game_exe(&setup::root()),
@@ -114,7 +116,7 @@ fn start() -> u32 {
     let all = Image::combine(&parts);
     let ranges = g.functions(&all);
     platform::dinput::start(); // gamepads are found while we compile
-    splash::status("Компиляция игры...");
+    splash::status(if run_en() { "Compiling the game..." } else { "Компиляция игры..." });
     let t = Instant::now();
     let mut code = Code::new(&all);
     let prog = Program::build(&mut code, &ranges);
@@ -152,7 +154,7 @@ fn start() -> u32 {
     }
     // the start window stays until the game opens its own: a hang from here on is the game's
     // start, not the compiling
-    splash::status("Запуск игры...");
+    splash::status(if run_en() { "Starting the game..." } else { "Запуск игры..." });
     let code = platform::run_game(&img, &dlls, dir);
 
     drop(compiled);
