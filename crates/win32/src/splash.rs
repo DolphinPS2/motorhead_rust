@@ -429,8 +429,8 @@ mod unix {
         use std::sync::OnceLock;
         static FONT: OnceLock<ab_glyph::FontVec> = OnceLock::new();
         FONT.get_or_init(|| {
-            for p in ["C:\Windows\Fonts\segoeuib.ttf",
-            "C:\Windows\Fonts\arialbd.ttf",
+            for p in [r"C:\Windows\Fonts\segoeuib.ttf",
+            r"C:\Windows\Fonts\arialbd.ttf",
             "/usr/share/fonts/noto/NotoSans-SemiBold.ttf", "/usr/share/fonts/noto/NotoSans-Bold.ttf", "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/TTF/LiberationSans-Bold.ttf"] {
                 if let Ok(b) = std::fs::read(p) { if let Ok(f) = ab_glyph::FontVec::try_from_vec(b) { return f; } }
             }
@@ -609,7 +609,7 @@ mod unix {
                 } if self.failed => {
                     let mouse = self.at();
                     match buttons().into_iter().find(|&(r, _)| inside(r, mouse)) {
-                        Some((_, CLOSE)) => el.exit(),
+                        Some((_, label)) if label == "Закрыть" || label == "Close" => el.exit(),
                         Some(_) => open_folder(),
                         None => {}
                     }
