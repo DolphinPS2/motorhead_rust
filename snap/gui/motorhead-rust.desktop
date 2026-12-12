@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Motorhead (1998) RU
+GenericName=Arcade Racing Game
+Comment=Нативный порт Motorhead (1998) на Rust с русским интерфейсом
+Exec=motorhead-rust
+Icon=motorhead-rust
+Terminal=false
+Categories=Game;ArcadeGame;
+StartupNotify=true

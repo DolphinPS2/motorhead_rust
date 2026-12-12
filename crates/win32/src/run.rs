@@ -81,7 +81,7 @@ fn start() -> u32 {
     let g = game::game();
     let id = game::id();
     splash::show();
-    splash::status("Looking for the game...");
+    splash::status("Поиск файлов игры...");
     let found = match std::env::args().nth(1) {
         Some(p) => setup::check(Path::new(&p)).map(|_| PathBuf::from(p)),
         None => setup::game_exe(&setup::root()),
@@ -114,7 +114,7 @@ fn start() -> u32 {
     let all = Image::combine(&parts);
     let ranges = g.functions(&all);
     platform::dinput::start(); // gamepads are found while we compile
-    splash::status("Compiling the game...");
+    splash::status("Компиляция игры...");
     let t = Instant::now();
     let mut code = Code::new(&all);
     let prog = Program::build(&mut code, &ranges);
@@ -152,7 +152,7 @@ fn start() -> u32 {
     }
     // the start window stays until the game opens its own: a hang from here on is the game's
     // start, not the compiling
-    splash::status("Starting the game...");
+    splash::status("Запуск игры...");
     let code = platform::run_game(&img, &dlls, dir);
 
     drop(compiled);

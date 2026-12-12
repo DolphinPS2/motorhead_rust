@@ -57,10 +57,10 @@ static FORCE_FEEDBACK_ON: Setting = Setting::new("ForceFeedback", "FORCE_FEEDBAC
 /// game shakes the small motor with the speed all the time): how much of it is felt beyond
 /// its rises (kerbs, grass, a spinning start: always all).
 const ROAD_RUMBLE: [(&str, f32); 4] = [
-    ("Off", 0.0),
-    ("Light", 0.25),
-    ("Medium", 0.5),
-    ("Full", 1.0),
+    ("Выкл", 0.0),
+    ("Слабая", 0.25),
+    ("Средняя", 0.5),
+    ("Полная", 1.0),
 ];
 const ROAD_RUMBLE_DEFAULT: usize = 1;
 
@@ -300,7 +300,7 @@ pub fn options() -> Vec<Row> {
                 (
                     choices
                         .iter()
-                        .map(|&v| if v == 0 { "Off".into() } else { format!("{v}%") })
+                        .map(|&v| if v == 0 { "Выкл".into() } else { format!("{v}%") })
                         .collect(),
                     choices.iter().position(|&v| v == s.get()).unwrap_or(0),
                 )
@@ -310,29 +310,29 @@ pub fn options() -> Vec<Row> {
     };
     let centring = strength(
         "Центровка руля",
-        "How strongly the wheel is pulled back to its middle",
+        "Сила возврата руля в центр",
         &wheel_force::CENTRING,
     );
     let effects = strength(
         "Эффекты руля",
-        "How strongly crashes and the road shake the wheel",
+        "Сила отдачи руля от дороги и столкновений",
         &wheel_force::EFFECTS,
     );
     let wheel = [
         (
             dinput::STEERING,
-            "Wheel steering",
-            "Enter, then turn the wheel to the right. X or Delete clears",
+            "Поворот руля",
+            "Нажмите Enter и поверните руль вправо. X или Delete — очистить",
         ),
         (
             dinput::GAS,
-            "Wheel gas",
-            "Enter, then press the gas pedal down. X or Delete clears",
+            "Педаль газа",
+            "Нажмите Enter и выжмите газ. X или Delete — очистить",
         ),
         (
             dinput::BRAKE,
-            "Wheel brake",
-            "Enter, then press the brake pedal down. X or Delete clears",
+            "Педаль тормоза",
+            "Нажмите Enter и выжмите тормоз. X или Delete — очистить",
         ),
     ]
     .map(|(k, name, note)| {

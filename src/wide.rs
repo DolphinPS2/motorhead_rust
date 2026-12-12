@@ -39,7 +39,7 @@ use win32::platform::glide::{self, HudPart, View};
 use win32::platform::setting::Setting;
 use win32::platform::{guest_call, mem};
 
-static WIDE: Setting = Setting::new("Widescreen", "WIDE", true);
+static WIDE: Setting = Setting::new("Широкий экран", "WIDE", true);
 static HUD_EDGES: Setting = Setting::new("HudEdges", "HUD_EDGES", true);
 
 /// The settings menu's rows.
@@ -47,20 +47,20 @@ pub fn options() -> [win32::platform::options::Row; 3] {
     use win32::platform::options::Row;
     [
         Row::on_off(
-            "Widescreen",
-            "Races as wide as the window",
+            "Широкий экран",
+            "Гонка на всю ширину окна (Hor+)",
             || WIDE.get(),
             |on| WIDE.set(on),
         ),
         Row::on_off(
-            "HUD at the edges",
-            "Widescreen: speed, times and map at the window's edges (off: in the 4:3 middle)",
+            "HUD по краям",
+            "Спидометр, время и карта по краям окна (выкл: по центру 4:3)",
             || HUD_EDGES.get(),
             |on| HUD_EDGES.set(on),
         ),
         Row::choice(
-            "HUD size",
-            "Speed, times and map larger, each from its corner",
+            "Размер HUD",
+            "Масштаб спидометра, времени и карты в углах экрана",
             || {
                 let cur = HUD_SIZES.iter().position(|&v| v == hud_size()).unwrap_or(0);
                 (HUD_SIZES.iter().map(|v| format!("{v}%")).collect(), cur)

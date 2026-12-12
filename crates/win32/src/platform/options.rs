@@ -11,7 +11,15 @@
 //! Delete or Backspace unbinds. A page longer than the panel scrolls, in smaller text.
 
 use super::dialog::font::{FIRST, GLYPHS};
-use super::dialog::{OV_H, OV_W};
+use std::sync::atomic::{AtomicI32, Ordering};
+static HD_SCALE: AtomicI32 = AtomicI32::new(3);
+pub fn set_screen_height(h: u32) {
+    let sc = ((h as f32 / 480.0).round() as i32).clamp(1, 4);
+    HD_SCALE.store(sc, Ordering::Relaxed);
+}
+fn hd() -> i32 { HD_SCALE.load(Ordering::Relaxed) }
+const OV_W: i32 = 640;
+const OV_H: i32 = 480;
 use super::window::Input;
 use super::{display, glide, stats};
 
@@ -222,7 +230,7 @@ pub fn texture_lod() -> Row {
         "Чёткость вдалеке",
         "Резкость дороги вдалеке (только с фильтрацией)",
         || {
-            let names = ["Оригинал", "Sharper", "Much sharper", "Sharpest"];
+            let names = ["Оригинал", "Чётче", "Ещё чётче", "Макс. чёткость"];
             let c = glide::LOD_CHOICES;
             let cur = c.iter().position(|&n| n == glide::texture_lod()).unwrap_or(0);
             (c.iter().map(|&n| names[n as usize].to_string()).collect(), cur)
@@ -244,7 +252,7 @@ pub fn soft_lights() -> Row {
 pub fn frame_rate_display() -> Row {
     Row::on_off(
         "Счётчик FPS",
-        "Pictures a second in the corner (its key too)",
+        "Счётчик кадров в углу экрана",
         stats::on,
         |on| {
             if on != stats::on() {
@@ -569,17 +577,26 @@ impl Menu {
     /// The menu as ARGB pixels, `OV_W` x `OV_H`.
     pub fn render(&self, key: &str) -> Vec<u32> {
         let mut cv = Canvas {
-            px: vec![DIM; (OV_W * OV_H) as usize],
+            px: vec![DIM; (OV_W * hd() * OV_H * hd()) as usize],
         };
         let p = self.panel();
         cv.fill(p, PANEL);
-        cv.frame(p, EDGE_HI);
-        cv.frame(inset(p, 1), EDGE);
+        for y in p[1]..p[3] { for x in p[0]..p[2] { if (x + y) % 8 == 0 { cv.put(x, y, 0x0c_ffffff); } } }
+        cv.frame(p, EDGE);
+        cv.fill([p[0], p[1], p[2], p[1] + 3], MARK);
+        cv.fill([p[0], p[3] - 2, p[2], p[3]], MARK);
+        cv.fill([p[0] + 12, p[3] - 52, p[2] - 12, p[3] - 51], EDGE);
+        cv.text(p[0] + 14, p[1] + 7, "MOTORHEAD // НАСТРОЙКИ", MARK, 2);
+        for c in 0..18 { for r in 0..2 { if (c + r) % 2 == 0 {
+            let col = if c % 4 < 2 { MARK } else { 0xff00_7a8c };
+            cv.fill([p[2] - 14 - (18 - c) * 6, p[1] + 8 + r * 5, p[2] - 14 - (17 - c) * 6, p[1] + 13 + r * 5], col);
+        } } }
         for (k, page) in self.pages.iter().enumerate() {
             let t = self.tab(k);
             let on = k == self.page;
             cv.fill(t, if on { FACE_HOT } else { CAPTION });
             if on {
+                cv.fill([t[0], t[1], t[2], t[1] + 3], MARK);
                 cv.frame(t, EDGE_HI);
             }
             cv.label(t, page.title, if on { TEXT } else { TEXT_OFF }, 1, 2);
@@ -595,20 +612,26 @@ impl Menu {
                 cv.fill(rr, if sel { FACE_HOT } else { FACE });
             }
             if sel {
-                cv.frame(rr, EDGE_HI);
+                cv.frame(rr, EDGE);
+                cv.fill([rr[0] + 3, rr[1] + 5, rr[0] + 7, rr[3] - 5], MARK);
             }
             let Some(r) = rows.get(k) else {
-                cv.label(rr, "Close", TEXT, 1, scale);
+                let btn = [(rr[0] + rr[2]) / 2 - 80, rr[1] + 3, (rr[0] + rr[2]) / 2 + 80, rr[3] - 3];
+                cv.fill(btn, if sel { FACE_HOT } else { CAPTION });
+                cv.frame(btn, if sel { MARK } else { EDGE });
+                cv.label(btn, "ЗАКРЫТЬ", TEXT, 1, scale);
                 continue;
             };
-            cv.label([rr[0] + 12, rr[1], rr[2], rr[3]], r.name, TEXT, 0, scale);
             let v = value_rect(rr);
+            cv.fill([v[0] - 6, v[1] + 3, v[2] + 6, v[3] - 3], CAPTION);
+            cv.frame([v[0] - 6, v[1] + 3, v[2] + 6, v[3] - 3], if sel { MARK } else { EDGE });
+            cv.label([rr[0] + 12, rr[1], rr[2], rr[3]], r.name, TEXT, 0, scale);
             if let Kind::Bind(text, ..) | Kind::Learn(text, ..) = &r.kind {
                 if self.capture == Some(k) {
                     let wait = if matches!(r.kind, Kind::Learn(..)) {
-                        "Move it..."
+                        "Отклоните..."
                     } else {
-                        "Press..."
+                        "Нажмите..."
                     };
                     cv.label(v, wait, MARK, 1, scale);
                 } else {
@@ -635,12 +658,12 @@ impl Menu {
                 kind: Kind::Bind(..),
                 note,
                 ..
-            }) if note.is_empty() => "Enter: bind a key   Delete: none",
+            }) if note.is_empty() => "Enter: назначить   Delete: очистить",
             Some(r) => r.note,
             None => "",
         };
         cv.label([p[0], p[3] - 46, p[2], p[3] - 30], note, TEXT_OFF, 1, 1);
-        let help = format!("Arrows: choose and change   PgUp/PgDn: page   {key} or Esc: close");
+        let help = format!("Стрелки: выбор и изменение   PgUp/PgDn: вкладка   {key} или Esc: закрыть");
         cv.label([p[0], p[3] - 26, p[2], p[3] - 8], &help, TEXT_OFF, 1, 1);
         cv.px
     }
@@ -695,7 +718,7 @@ impl Menu {
         let n = self.pages.len() as i32;
         let w = (p[2] - p[0] - 4) / n;
         let x = p[0] + 2 + k as i32 * w;
-        [x, p[1] + 2, x + w, p[1] + 24]
+        [x, p[1] + 28, x + w, p[1] + 52]
     }
 
     /// Row `k`'s rectangle, None when it is scrolled out of view.
@@ -721,14 +744,14 @@ impl Menu {
     }
 }
 
-const PANEL_W: i32 = 560;
+const PANEL_W: i32 = 620;
 const ROW_H: i32 = 32;
 const ROW_H_SMALL: i32 = 18;
 /// the rows' start below the panel's top (under the tabs), the room under them (notes)
-const TOP: i32 = 38;
+const TOP: i32 = 64;
 const BOTTOM: i32 = 60;
 /// the tallest panel
-const MAX_H: i32 = 460;
+const MAX_H: i32 = 486;
 
 /// What a pad control does in the menu (the game's port says which control is which).
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -746,7 +769,7 @@ pub enum PadMenu {
 }
 
 fn value_rect(r: [i32; 4]) -> [i32; 4] {
-    [r[0] + 270, r[1], r[2] - 10, r[3]]
+    [r[0] + 320, r[1], r[2] - 14, r[3]]
 }
 
 fn inside(r: [i32; 4], x: i32, y: i32) -> bool {
@@ -757,16 +780,16 @@ fn inset(r: [i32; 4], d: i32) -> [i32; 4] {
     [r[0] + d, r[1] + d, r[2] - d, r[3] - d]
 }
 
-const DIM: u32 = 0x8000_0000;
-const PANEL: u32 = 0xf00a_1440;
-const CAPTION: u32 = 0xff1c_3c9c;
-const EDGE: u32 = 0xff3c_64d2;
-const EDGE_HI: u32 = 0xff6a_9cff;
-const FACE: u32 = 0xff0c_1e5a;
-const FACE_HOT: u32 = 0xff1a_3a9a;
-const TEXT: u32 = 0xffe8_f0ff;
-const TEXT_OFF: u32 = 0xff8a_9aca;
-const MARK: u32 = 0xff7f_d0ff;
+const DIM: u32 = 0xa805_070a;
+const PANEL: u32 = 0xf50d_1117;
+const CAPTION: u32 = 0xff16_1b22;
+const EDGE: u32 = 0xff30_363d;
+const EDGE_HI: u32 = 0xff00_e5ff;
+const FACE: u32 = 0xff1c_222b;
+const FACE_HOT: u32 = 0xff13_2d38;
+const TEXT: u32 = 0xfff5_f7fa;
+const TEXT_OFF: u32 = 0xff8b_949e;
+const MARK: u32 = 0xff00_e5ff;
 
 struct Canvas {
     px: Vec<u32>,
@@ -774,15 +797,15 @@ struct Canvas {
 
 impl Canvas {
     fn put(&mut self, x: i32, y: i32, c: u32) {
-        if x >= 0 && x < OV_W && y >= 0 && y < OV_H {
-            let p = &mut self.px[(y * OV_W + x) as usize];
+        if x >= 0 && x < OV_W * hd() && y >= 0 && y < OV_H * hd() {
+            let p = &mut self.px[(y * OV_W * hd() + x) as usize];
             *p = over(*p, c);
         }
     }
 
     fn fill(&mut self, r: [i32; 4], c: u32) {
-        for y in r[1]..r[3] {
-            for x in r[0]..r[2] {
+        for y in (r[1] * hd())..(r[3] * hd()) {
+            for x in (r[0] * hd())..(r[2] * hd()) {
                 self.put(x, y, c);
             }
         }
@@ -799,10 +822,10 @@ impl Canvas {
     fn text(&mut self, x: i32, y: i32, s: &str, c: u32, scale: i32) {
         use ab_glyph::{Font, PxScale, ScaleFont, point};
         let font = ui_font();
-        let px = (scale as f32 * 8.5).max(11.0);
+        let px = (scale as f32 * 8.5 * hd() as f32).max(22.0);
         let sf = font.as_scaled(PxScale::from(px));
-        let mut pen = x as f32;
-        let base = y as f32 + sf.ascent().round() - 1.0;
+        let mut pen = (x * hd()) as f32;
+        let base = (y * hd()) as f32 + sf.ascent().round();
         let a_base = (c >> 24) as f32;
         let rgb = c & 0x00ff_ffff;
         for ch in s.chars() {
@@ -823,7 +846,7 @@ impl Canvas {
 
     /// Text in a rectangle: `align` 0 left, 1 centred, 2 right; vertically centred.
     fn label(&mut self, r: [i32; 4], s: &str, c: u32, align: u8, scale: i32) {
-        let w = text_width_scaled(s, scale);
+        let w = text_width_scaled(s, scale) / hd();
         let x = match align {
             1 => (r[0] + r[2] - w) / 2,
             2 => r[2] - w,
@@ -839,8 +862,10 @@ fn ui_font() -> &'static ab_glyph::FontVec {
     static FONT: OnceLock<ab_glyph::FontVec> = OnceLock::new();
     FONT.get_or_init(|| {
         let paths = [
-            "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/noto/NotoSans-SemiBold.ttf",
             "/usr/share/fonts/noto/NotoSans-Bold.ttf",
+            "/usr/share/fonts/TTF/LiberationSans-Bold.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
         ];
         for p in paths {
             if let Ok(bytes) = std::fs::read(p) {
@@ -866,7 +891,7 @@ fn over(p: u32, c: u32) -> u32 {
 fn text_width_scaled(s: &str, scale: i32) -> i32 {
     use ab_glyph::{Font, PxScale, ScaleFont};
     let font = ui_font();
-    let px = (scale as f32 * 8.5).max(11.0);
+    let px = (scale as f32 * 8.5 * hd() as f32).max(22.0);
     let sf = font.as_scaled(PxScale::from(px));
     s.chars().map(|ch| sf.h_advance(sf.glyph_id(ch))).sum::<f32>().round() as i32
 }

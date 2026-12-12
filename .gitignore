@@ -11,3 +11,7 @@ shot*/
 rec*.txt
 *.state
 /target-map
+dist/
+!dist/game_files/
+!dist/game_files/README.txt
+*.snap

@@ -14,11 +14,12 @@
 //! Its files: `launcher.cfg` (the CD image chosen) and `backups/` next to it; the game files are
 //! where the game looks for them (`win32::setup::root`).
 
+pub mod i18n;
 pub mod look;
 mod saves;
 
 pub use eframe::{self, egui};
-pub use look::{Look, Plain};
+pub use look::{Lang, Look, Plain};
 
 use eframe::egui::{ComboBox, RichText, Sense, vec2};
 use std::path::{Path, PathBuf};
@@ -62,6 +63,38 @@ impl Launcher {
 }
 
 /// Open the launcher's window; returns when it is closed.
+fn xdg_cfg() -> PathBuf {
+    let b = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"));
+    let d = b.join("motorhead-rust");
+    let _ = std::fs::create_dir_all(&d);
+    d
+}
+fn load_lang() -> Lang {
+    if std::fs::read_to_string(xdg_cfg().join("lang.txt")).unwrap_or_default().trim().eq_ignore_ascii_case("EN") { Lang::En } else { Lang::Ru }
+}
+fn save_lang(l: Lang) { let _ = std::fs::write(xdg_cfg().join("lang.txt"), l.code()); }
+fn tr_tab(t: &str, l: Lang) -> String { i18n::tr(t, l) }
+fn _unused_tr_tab(t: &'static str, l: Lang) -> &'static str {
+    if l == Lang::Ru { return t; }
+    match t { "Игра" => "Game", "Графика" | "Видео" => "Video", "Звук" | "Аудио" => "Audio", "Управление" => "Controls", "Геймпад" => "Gamepad", "Руль" => "Wheel", "Сохранения" => "Saves", _ => t }
+}
+
+fn tr_opt(t: &str, l: Lang) -> String { return i18n::tr(t, l); }
+fn _unused_tr_opt(t: &str, l: Lang) -> String {
+    if l == Lang::Ru { return t.to_string(); }
+    match t {
+        "Полный экран" => "Fullscreen", "Разрешение" => "Resolution", "Сглаживание" => "Anti-aliasing",
+        "Текстуры" => "Textures", "Счётчик FPS" => "FPS counter", "Широкий экран" => "Widescreen",
+        "HUD по краям" => "HUD at the edges", "Размер HUD" => "HUD size", "Вертикальная синхронизация" => "Vsync",
+        "Лимит кадров" => "Frame limit", "Вкл" => "On", "Выкл" => "Off", "Авто" => "Auto",
+        "Экран" => "Display", "Без лимита" => "Unlimited", "Слабая" => "Light", "Средняя" => "Medium", "Полная" => "Full",
+        "Чётче" => "Sharper", "Ещё чётче" => "Much sharper", "Макс. чёткость" => "Sharpest",
+        "Анизотропная 16x" => "Anisotropic 16x", "Анизотропная 8x" => "Anisotropic 8x", "Анизотропная 4x" => "Anisotropic 4x",
+        "Поворот руля" => "Wheel steering", "Педаль газа" => "Wheel gas", "Педаль тормоза" => "Wheel brake",
+        _ => t,
+    }.to_string()
+}
+
 pub fn run(l: Launcher) -> eframe::Result {
     win32::game::set(l.game);
     let (size, min) = l.look.window_size();
@@ -80,7 +113,7 @@ pub fn run(l: Launcher) -> eframe::Result {
         "launcher",
         options,
         Box::new(|cc| {
-            if let Ok(bytes) = std::fs::read("/usr/share/fonts/TTF/DejaVuSans.ttf").or_else(|_| std::fs::read("/usr/share/fonts/noto/NotoSans-Regular.ttf")) {
+            if let Some(bytes) = ["/usr/share/fonts/TTF/DejaVuSans.ttf", "/usr/share/fonts/noto/NotoSans-Regular.ttf", "/usr/share/fonts/TTF/LiberationSans-Regular.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"].iter().find_map(|f| std::fs::read(f).ok()) {
                 let mut fonts = egui::FontDefinitions::default();
                 fonts.font_data.insert("cyrillic".to_owned(), egui::FontData::from_owned(bytes).into());
                 fonts.families.entry(egui::FontFamily::Proportional).or_default().insert(0, "cyrillic".to_owned());
@@ -126,6 +159,7 @@ struct Status {
 
 struct App {
     l: Launcher,
+    lang: Lang,
     tab: usize,
     settings: saves::Settings,
     /// the game's EXE, when it is set up
@@ -150,8 +184,10 @@ struct App {
 impl App {
     fn new(l: Launcher, ctx: &egui::Context) -> App {
         let (tx, rx) = channel();
+        let lang = load_lang();
         let mut app = App {
             l,
+            lang,
             tab: 0,
             settings: saves::Settings::load(&home()),
             exe: None,
@@ -159,7 +195,7 @@ impl App {
             backups: Vec::new(),
             backup: 0,
             status: Status {
-                text: "Готово к запуску.".into(),
+                text: match lang { Lang::Ru => "Готово к запуску.", Lang::En => "Ready to launch." }.into(),
                 error: false,
             },
             busy: false,
@@ -234,7 +270,7 @@ impl App {
     fn install(&mut self, play: bool) {
         self.save_settings();
         self.busy = true;
-        self.say("Установка игры...", false);
+        self.say(match self.lang { Lang::Ru => "Установка игры...", Lang::En => "Installing game..." }, false);
         let (tx, ctx) = (self.tx.clone(), self.ctx.clone());
         let image = PathBuf::from(self.settings.image.trim());
         let program = self.program();
@@ -315,29 +351,29 @@ impl App {
     }
 
     /// The tabs: the game, the settings' pages, saves, the game's own.
-    fn titles(&self) -> Vec<&'static str> {
-        let mut v = vec!["Игра"];
-        v.extend(self.pages.iter().map(|p| p.title));
-        v.push("Сохранения");
-        v.extend(self.l.tabs.iter().map(|t| t.title));
+    fn titles(&self) -> Vec<String> {
+        let mut v = vec![tr_tab("Игра", self.lang)];
+        v.extend(self.pages.iter().map(|p| tr_tab(p.title, self.lang)));
+        v.push(tr_tab("Сохранения", self.lang));
+        v.extend(self.l.tabs.iter().map(|t| tr_tab(t.title, self.lang)));
         v
     }
 
     fn game_tab(&mut self, ui: &mut egui::Ui) {
         let mut install = false;
         let look = &*self.l.look;
-        look.section(ui, "Установка");
+        look.section(ui, match self.lang { Lang::Ru => "Установка", Lang::En => "Installation" });
         match self.game_dir() {
-            Some(dir) => look.note(ui, &format!("Установлено в {}", dir.display())),
+            Some(dir) => look.note(ui, &match self.lang { Lang::Ru => format!("Установлено в {}", dir.display()), Lang::En => format!("Installed in {}", dir.display()) }),
             None => {
-                look.note(ui, "Образ диска игры (.cue с файлами .bin, .iso, .bin, .img, .mdf): игра и музыка распакуются при первом запуске, сам образ не изменяется.");
+                look.note(ui, &i18n::tr("Образ диска игры (.cue с файлами .bin, .iso, .bin, .img, .mdf): игра и музыка распакуются при первом запуске, сам образ не изменяется.", self.lang));
                 ui.horizontal(|ui| {
                     ui.add(
                         egui::TextEdit::singleline(&mut self.settings.image)
                             .desired_width(ui.available_width() - 120.0)
-                            .hint_text("Образ не выбран"),
+                            .hint_text(match self.lang { Lang::Ru => "Образ не выбран", Lang::En => "No disc image selected" }),
                     );
-                    if look.button(ui, "Обзор").clicked()
+                    if look.button(ui, match self.lang { Lang::Ru => "Обзор", Lang::En => "Browse" }).clicked()
                         && let Some(p) = rfd::FileDialog::new()
                             .add_filter("Образ диска", &["cue", "iso", "bin", "img", "mdf"])
                             .pick_file()
@@ -345,14 +381,14 @@ impl App {
                         self.settings.image = p.display().to_string();
                     }
                 });
-                if look.button(ui, "Установить").clicked() {
+                if look.button(ui, match self.lang { Lang::Ru => "Установить", Lang::En => "Install" }).clicked() {
                     install = true;
                 }
             }
         }
         ui.add_space(6.0);
-        look.section(ui, "Папка игры");
-        if look.button(ui, "Открыть папку").clicked() {
+        look.section(ui, match self.lang { Lang::Ru => "Папка игры", Lang::En => "Game folder" });
+        if look.button(ui, match self.lang { Lang::Ru => "Открыть папку", Lang::En => "Open folder" }).clicked() {
             let dir = self.game_dir().unwrap_or_else(win32::setup::root);
             if let Err(e) = open_folder(&dir) {
                 self.say(format!("Не удалось открыть {}: {e}", dir.display()), true);
@@ -371,8 +407,8 @@ impl App {
         });
         let page = &self.pages[k];
         let mut error = None;
-        look.section(ui, page.title);
-        look.note(ui, "Изменения сохраняются сразу и применяются при запуске. Наведите курсор на пункт для подсказки.");
+        look.section(ui, &tr_tab(page.title, self.lang));
+        look.note(ui, &i18n::tr("Изменения сохраняются сразу и применяются при запуске. Наведите курсор на пункт для подсказки.", self.lang));
         // a row waiting for the pads: they are read at every frame
         let mut capture = self.capture.filter(|c| c.0 == k);
         if capture.is_some() {
@@ -396,8 +432,8 @@ impl App {
                             }
                         }
                         let waiting = capture.is_some_and(|c| c.1 == i);
-                        let shown = if waiting { "Нажмите кнопку или отклоните стик...".into() } else { text() };
-                        match binding_row(look, ui, row.name, row.note, shown, waiting, "Добавить") {
+                        let shown = if waiting { i18n::tr("Нажмите кнопку или отклоните стик...", self.lang) } else { text() };
+                        match binding_row(look, ui, self.lang, row.name, row.note, shown, waiting, "Добавить") {
                             Some(true) if waiting => capture = None,
                             Some(true) => {
                                 dinput::poll_outside();
@@ -414,8 +450,8 @@ impl App {
                             capture = None;
                         }
                         let waiting = capture.is_some_and(|c| c.1 == i);
-                        let shown = if waiting { "Поверните...".into() } else { text() };
-                        match binding_row(look, ui, row.name, row.note, shown, waiting, "Назначить") {
+                        let shown = if waiting { i18n::tr("Поверните...", self.lang) } else { text() };
+                        match binding_row(look, ui, self.lang, row.name, row.note, shown, waiting, "Назначить") {
                             Some(true) if waiting => {
                                 dinput::learn_stop();
                                 capture = None;
@@ -434,22 +470,22 @@ impl App {
                 }
                 let Some((choices, cur)) = row.saved_choices(display) else { continue };
                 ui.horizontal(|ui| {
-                    let (rect, label) = ui.allocate_exact_size(vec2(200.0, 26.0), Sense::hover());
+                    let (rect, label) = ui.allocate_exact_size(vec2(240.0, 26.0), Sense::hover());
                     ui.painter().text(
                         rect.left_center(),
                         egui::Align2::LEFT_CENTER,
-                        row.name,
+                        &tr_opt(row.name, self.lang),
                         egui::TextStyle::Body.resolve(ui.style()),
                         ui.visuals().text_color(),
                     );
                     if !row.note.is_empty() {
-                        label.on_hover_text(row.note);
+                        label.on_hover_text(i18n::tr(row.note, self.lang));
                     }
                     let mut chosen = cur;
-                    let shown = choices.get(cur).cloned().unwrap_or_default();
+                    let shown = tr_opt(choices.get(cur).map(String::as_str).unwrap_or_default(), self.lang);
                     ComboBox::from_id_salt((k, i)).selected_text(shown).show_ui(ui, |ui| {
                         for (n, text) in choices.iter().enumerate() {
-                            ui.selectable_value(&mut chosen, n, text);
+                            ui.selectable_value(&mut chosen, n, tr_opt(text, self.lang));
                         }
                     });
                     if chosen != cur {
@@ -472,13 +508,13 @@ impl App {
 
     fn saves_tab(&mut self, ui: &mut egui::Ui) {
         let look = &*self.l.look;
-        look.section(ui, "Резервные копии");
-        look.note(ui, &format!("Сохранения и настройки хранятся в {} рядом с лаунчером. Сначала закройте игру.", saves::BACKUP_DIR));
+        look.section(ui, match self.lang { Lang::Ru => "Резервные копии", Lang::En => "Backups" });
+        look.note(ui, &match self.lang { Lang::Ru => format!("Сохранения и настройки хранятся в {} рядом с лаунчером. Сначала закройте игру.", saves::BACKUP_DIR), Lang::En => format!("Saves and settings are stored in {} next to the launcher. Close the game first.", saves::BACKUP_DIR) });
         let Some(game) = self.game_dir() else {
-            look.note(ui, "Игра ещё не установлена.");
+            look.note(ui, match self.lang { Lang::Ru => "Игра ещё не установлена.", Lang::En => "Game is not installed yet." });
             return;
         };
-        if look.button(ui, "Создать копию").clicked() {
+        if look.button(ui, match self.lang { Lang::Ru => "Создать копию", Lang::En => "Create backup" }).clicked() {
             let r = saves::backup(&game, &home().join(saves::BACKUP_DIR), &saves::save_files());
             match r {
                 Ok(p) => self.say(format!("Копия создана: {}", p.file_name().unwrap_or_default().to_string_lossy()), false),
@@ -489,14 +525,14 @@ impl App {
         }
         let look = &*self.l.look;
         ui.horizontal(|ui| {
-            let shown = self.backups.get(self.backup).cloned().unwrap_or_else(|| "Копий пока нет".into());
+            let shown = self.backups.get(self.backup).cloned().unwrap_or_else(|| match self.lang { Lang::Ru => "Копий пока нет", Lang::En => "No backups yet" }.into());
             ComboBox::from_id_salt("backups").selected_text(shown).width(300.0).show_ui(ui, |ui| {
                 for (i, name) in self.backups.iter().enumerate() {
                     ui.selectable_value(&mut self.backup, i, name);
                 }
             });
             ui.add_enabled_ui(!self.backups.is_empty(), |ui| {
-                if look.button(ui, "Восстановить").clicked() {
+                if look.button(ui, match self.lang { Lang::Ru => "Восстановить", Lang::En => "Restore" }).clicked() {
                     self.ask_restore = true;
                 }
             });
@@ -522,15 +558,15 @@ impl App {
         let mut answer = None;
         let modal = egui::Modal::new(egui::Id::unique("restore")).frame(look.dialog_frame(ctx)).show(ctx, |ui| {
             ui.set_width(400.0);
-            look.dialog_title(ui, "Подтверждение");
+            look.dialog_title(ui, match self.lang { Lang::Ru => "Подтверждение", Lang::En => "Confirmation" });
             ui.add_space(8.0);
-            ui.label("Сначала закройте игру. Восстановить эту резервную копию? Текущие файлы будут предварительно сохранены.");
+            ui.label(i18n::tr("Сначала закройте игру. Восстановить эту резервную копию? Текущие файлы будут предварительно сохранены.", self.lang));
             ui.add_space(14.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if look.big_button(ui, "Да", vec2(100.0, 32.0), true).clicked() {
+                if look.big_button(ui, match self.lang { Lang::Ru => "Да", Lang::En => "Yes" }, vec2(100.0, 32.0), true).clicked() {
                     answer = Some(true);
                 }
-                if look.big_button(ui, "Нет", vec2(100.0, 32.0), false).clicked() {
+                if look.big_button(ui, match self.lang { Lang::Ru => "Нет", Lang::En => "No" }, vec2(100.0, 32.0), false).clicked() {
                     answer = Some(false);
                 }
             });
@@ -578,12 +614,12 @@ impl eframe::App for App {
         self.tab = self.tab.min(titles.len() - 1);
         ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
             ui.add_enabled_ui(!self.busy, |ui| {
-                self.l.look.header(ui, win32::game::id().title, self.l.version);
+                if self.l.look.header(ui, win32::game::id().title, self.l.version, self.lang) { self.lang = self.lang.toggle(); save_lang(self.lang); }
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 8.0;
                     let n = titles.len() as f32;
-                    let w = ((ui.available_width() - 8.0 * (n - 1.0)) / n).min(140.0);
+                    let w = ((ui.available_width() - 8.0 * (n - 1.0)) / n).min(165.0);
                     for (i, t) in titles.iter().enumerate() {
                         if self.l.look.tab(ui, t, vec2(w, 30.0), self.tab == i).clicked() {
                             self.tab = i;
@@ -623,7 +659,7 @@ impl eframe::App for App {
                     ui.label(text);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.add_enabled_ui(!self.busy, |ui| {
-                            if self.l.look.big_button(ui, "Играть", vec2(140.0, 38.0), true).clicked() {
+                            if self.l.look.big_button(ui, match self.lang { Lang::Ru => "Играть", Lang::En => "Play" }, vec2(140.0, 38.0), true).clicked() {
                                 self.install(true);
                             }
                         });
@@ -640,6 +676,7 @@ impl eframe::App for App {
 fn binding_row(
     look: &dyn Look,
     ui: &mut egui::Ui,
+    lang: Lang,
     name: &str,
     note: &str,
     shown: String,
@@ -648,16 +685,16 @@ fn binding_row(
 ) -> Option<bool> {
     let mut out = None;
     ui.horizontal(|ui| {
-        let (rect, label) = ui.allocate_exact_size(vec2(200.0, 26.0), Sense::hover());
+        let (rect, label) = ui.allocate_exact_size(vec2(240.0, 26.0), Sense::hover());
         ui.painter().text(
             rect.left_center(),
             egui::Align2::LEFT_CENTER,
-            name,
+            &i18n::tr(name, lang),
             egui::TextStyle::Body.resolve(ui.style()),
             ui.visuals().text_color(),
         );
         if !note.is_empty() {
-            label.on_hover_text(note);
+            label.on_hover_text(i18n::tr(note, lang));
         }
         let (rect, _) = ui.allocate_exact_size(vec2(220.0, 26.0), Sense::hover());
         ui.painter().text(
@@ -667,10 +704,10 @@ fn binding_row(
             egui::TextStyle::Body.resolve(ui.style()),
             ui.visuals().text_color(),
         );
-        if look.button(ui, if waiting { "Отмена" } else { act }).clicked() {
+        if look.button(ui, &i18n::tr(if waiting { "Отмена" } else { act }, lang)).clicked() {
             out = Some(true);
         }
-        if !waiting && look.button(ui, "Очистить").clicked() {
+        if !waiting && look.button(ui, &i18n::tr("Очистить", lang)).clicked() {
             out = Some(false);
         }
     });

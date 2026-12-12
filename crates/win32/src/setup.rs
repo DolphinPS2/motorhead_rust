@@ -213,7 +213,7 @@ pub fn music(root: &Path, image: Option<&Path>) {
         return;
     };
     eprintln!("setup: taking the music from {}", cue.display());
-    let progress = |n| crate::splash::status(&format!("Taking the music from the CD image... {n}%"));
+    let progress = |n| crate::splash::status(&format!("Извлечение музыки с образа... {n}%"));
     if let Err(e) = crate::music::extract(&cue, &dir, &progress) {
         eprintln!("setup: the music: {e}");
     }
@@ -333,7 +333,7 @@ fn from_image(path: &Path, root: &Path) -> Result<(), String> {
             iso.copied = 0;
             iso.progress = Some(Box::new(move |n| {
                 crate::splash::status(&format!(
-                    "Copying the videos from the CD image... {}%",
+                    "Копирование видеороликов... {}%",
                     n * 100 / total
                 ))
             }));
@@ -394,7 +394,7 @@ fn files_from_image(
     iso.copied = 0;
     iso.progress = Some(Box::new(move |n| {
         crate::splash::status(&format!(
-            "Copying the game from the CD image... {}%",
+            "Копирование файлов игры... {}%",
             n * 100 / total
         ))
     }));
@@ -433,7 +433,7 @@ fn from_cab(
     use crate::iscab::{self, Header, INVALID};
     let (title, exe_name) = (id().title, id().exe);
     let left_out = id().cab_left_out.unwrap_or(&[]);
-    crate::splash::status(&format!("Reading the installer on {what}..."));
+    crate::splash::status(&format!("Чтение установщика ({what})..."));
     // the header: data1.hdr, or the start of data1.cab (InstallShield 5)
     let (hdr, in_cab) = match read("data1.hdr") {
         Some(h) => (h, false),
@@ -522,7 +522,7 @@ fn from_cab(
         }
         done += f.size;
         crate::splash::status(&format!(
-            "Installing the game from {what}... {}%",
+            "Установка игры ({what})... {}%",
             done * 100 / total
         ));
     }

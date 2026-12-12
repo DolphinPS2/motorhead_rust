@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.dolphinps2.motorhead_rust</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Motorhead (1998) RU</name>
+  <summary>Native Rust port of Motorhead (1998) with RU/EN Launcher</summary>
+  <description><p>Native Rust port of Motorhead (1998) featuring a bilingual RU/EN launcher with 12 themes, HiDPI F10 menu, and system tray integration.</p></description>
+  <launchable type="desktop-id">motorhead-rust.desktop</launchable>
+</component>

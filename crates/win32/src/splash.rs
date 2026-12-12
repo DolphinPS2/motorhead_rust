@@ -241,7 +241,7 @@ mod win {
 #[cfg(unix)]
 mod unix {
     use super::background;
-    use crate::platform::dialog::draw::{glyph, text_width};
+    use crate::platform::dialog::draw::glyph;
     use crate::platform::gl::Gl;
     use std::io::Write;
     use std::process::{ChildStdin, Command, Stdio};
@@ -318,23 +318,22 @@ mod unix {
 
     /// The picture is drawn at half the window's size and shown twice as large (the dialogs'
     /// 8x8 font).
-    const W: i32 = 280;
-    const H: i32 = 184;
-    const BACK: u32 = 0x0a_1440;
-    const TITLE: u32 = 0x7f_d0ff;
-    const TEXT: u32 = 0xe8_f0ff;
-    const EDGE: u32 = 0x3c_64d2;
-    const FACE: u32 = 0x0c_1e5a;
-    /// a button under the mouse
-    const HOT: u32 = 0x1e_3c96;
-    const CLOSE: &str = "Close";
-    const OPEN: &str = "Open Folder";
+    const W: i32 = 320;
+    const H: i32 = 190;
+    const BACK: u32 = 0x0d_1117;
+    const TITLE: u32 = 0x00_e5ff;
+    const TEXT: u32 = 0xf5_f7fa;
+    const EDGE: u32 = 0x30_363d;
+    const FACE: u32 = 0x16_1b22;
+    const HOT: u32 = 0x28_3240;
+    const CLOSE: &str = "Закрыть";
+    const OPEN: &str = "Открыть папку";
 
     /// The error's buttons at the bottom right, each as wide as its label and some room.
     fn buttons() -> [([i32; 4], &'static str); 2] {
         let (y0, y1, gap) = (H - 32, H - 10, 8);
-        let close = (text_width(CLOSE) + 28).max(64);
-        let open = text_width(OPEN) + 28;
+        let close = (ttf_width(CLOSE, 12.0) + 28).max(64);
+        let open = ttf_width(OPEN, 12.0) + 28;
         let x1 = W - 10;
         [
             ([x1 - close - gap - open, y0, x1 - close - gap, y1], OPEN),
@@ -378,7 +377,7 @@ mod unix {
             let _ = proxy.send_event(Msg::End);
         });
         let mut app = App {
-            text: "Starting...".into(),
+            text: "Запуск...".into(),
             failed: false,
             cursor: (0.0, 0.0),
             window: None,
@@ -406,7 +405,7 @@ mod unix {
                 } else {
                     format!("{line} {word}")
                 };
-                if text_width(&joined) <= width {
+                if ttf_width(&joined, 13.0) <= width {
                     line = joined;
                     continue;
                 }
@@ -415,7 +414,7 @@ mod unix {
                 }
                 for ch in word.chars() {
                     line.push(ch);
-                    if text_width(&line) > width {
+                    if ttf_width(&line, 13.0) > width {
                         line.pop();
                         lines.push(std::mem::replace(&mut line, ch.to_string()));
                     }
@@ -426,7 +425,51 @@ mod unix {
         lines
     }
 
-    fn text(px: &mut [u32], x: i32, y: i32, s: &str, c: u32) {
+        fn splash_font() -> &'static ab_glyph::FontVec {
+        use std::sync::OnceLock;
+        static FONT: OnceLock<ab_glyph::FontVec> = OnceLock::new();
+        FONT.get_or_init(|| {
+            for p in ["/usr/share/fonts/noto/NotoSans-SemiBold.ttf", "/usr/share/fonts/noto/NotoSans-Bold.ttf", "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/TTF/LiberationSans-Bold.ttf"] {
+                if let Ok(b) = std::fs::read(p) { if let Ok(f) = ab_glyph::FontVec::try_from_vec(b) { return f; } }
+            }
+            panic!("No TTF font found");
+        })
+    }
+    fn ttf_width(s: &str, px: f32) -> i32 {
+        use ab_glyph::{Font, PxScale, ScaleFont};
+        let sf = splash_font().as_scaled(PxScale::from(px));
+        s.chars().map(|ch| sf.h_advance(sf.glyph_id(ch))).sum::<f32>().round() as i32
+    }
+    fn text_px(px_buf: &mut [u32], x: i32, y: i32, s: &str, c: u32, size: f32) {
+        use ab_glyph::{Font, PxScale, ScaleFont, point};
+        let font = splash_font();
+        let sf = font.as_scaled(PxScale::from(size));
+        let mut pen = x as f32;
+        let base = y as f32 + sf.ascent().round();
+        let (tr, tg, tb) = ((c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff);
+        for ch in s.chars() {
+            let id = sf.glyph_id(ch);
+            let g = id.with_scale_and_position(PxScale::from(size), point(pen, base));
+            if let Some(o) = font.outline_glyph(g) {
+                let r = o.px_bounds();
+                o.draw(|gx, gy, cov| {
+                    let (xx, yy) = (r.min.x as i32 + gx as i32, r.min.y as i32 + gy as i32);
+                    if cov > 0.02 && (0..W).contains(&xx) && (0..H).contains(&yy) {
+                        let dst = &mut px_buf[(yy * W + xx) as usize];
+                        let a = cov.min(1.0);
+                        let (dr, dg, db) = ((*dst >> 16) & 0xff, (*dst >> 8) & 0xff, *dst & 0xff);
+                        let nr = (dr as f32 * (1.0 - a) + tr as f32 * a) as u32;
+                        let ng = (dg as f32 * (1.0 - a) + tg as f32 * a) as u32;
+                        let nb = (db as f32 * (1.0 - a) + tb as f32 * a) as u32;
+                        *dst = (nr << 16) | (ng << 8) | nb;
+                    }
+                });
+            }
+            pen += sf.h_advance(id);
+        }
+    }
+    fn text(px: &mut [u32], x: i32, y: i32, s: &str, c: u32) { text_px(px, x, y, s, c, 13.0); }
+    fn _old_text(px: &mut [u32], x: i32, y: i32, s: &str, c: u32) {
         let mut x = x;
         for ch in s.chars() {
             let Some((g, l, w)) = glyph(ch) else {
@@ -452,10 +495,14 @@ mod unix {
                 return;
             };
             let mut px = vec![BACK; (W * H) as usize];
-            text(&mut px, 10, 10, crate::game::id().title, TITLE);
+            for x in 0..W { px[x as usize] = TITLE; px[(W + x) as usize] = TITLE; px[((H - 1) * W + x) as usize] = EDGE; }
+            for y in 0..H { px[(y * W) as usize] = EDGE; px[(y * W + W - 1) as usize] = EDGE; }
+            text_px(&mut px, 14, 9, &crate::game::id().title.to_uppercase(), TITLE, 18.0);
+            for c in 0..24 { for r in 0..2 { if (c + r) % 2 == 0 { for dy in 0..3 { for dx in 0..4 { px[((29 + r * 3 + dy) * W + 14 + c * 4 + dx) as usize] = if c % 4 < 2 { TITLE } else { 0x00_97a7 }; } } } } }
+            for x in 12..W - 12 { px[(24 * W + x) as usize] = EDGE; }
             let bottom = if self.failed { buttons()[0].0[1] - 6 } else { H - 10 };
             for (i, line) in wrap(&self.text, W - 20).iter().enumerate() {
-                let y = 30 + 11 * i as i32;
+                let y = 44 + 17 * i as i32;
                 if y + 8 > bottom {
                     break;
                 }
@@ -473,7 +520,7 @@ mod unix {
                     }
                     text(
                         &mut px,
-                        (x0 + x1 - text_width(label)) / 2,
+                        (x0 + x1 - ttf_width(label, 12.0)) / 2,
                         (y0 + y1 - 8) / 2 + 1,
                         label,
                         TEXT,

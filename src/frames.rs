@@ -259,18 +259,18 @@ fn set_fps_limit(v: u32) {
 pub fn options() -> [Row; 2] {
     [
         Row::on_off(
-            "Vsync",
+            "Вертикальная синхронизация",
             "Pictures change at the display's refresh (no tearing)",
             || VSYNC.get(),
             |on| VSYNC.set(on),
         ),
         Row::choice(
-            "Frame limit",
-            "Most pictures a second in the race. Display: its refresh rate",
+            "Лимит кадров",
+            "Максимум кадров в секунду в гонке. Экран: по частоте монитора",
             || {
                 let text = |n: u32| match n {
-                    FPS_DISPLAY => "Display".to_string(),
-                    FPS_NONE => "Unlimited".into(),
+                    FPS_DISPLAY => "Экран".to_string(),
+                    FPS_NONE => "Без лимита".into(),
                     n => n.to_string(),
                 };
                 let cur = FPS_CHOICES

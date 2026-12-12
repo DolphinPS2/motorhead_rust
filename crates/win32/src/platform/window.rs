@@ -1208,6 +1208,7 @@ impl App {
         }
         match &self.options {
             Some(m) => {
+                if let Some(w) = &self.window { super::options::set_screen_height(w.inner_size().height); }
                 let px = m.render(crate::game::game().options_key());
                 self.set_overlay(Some(px));
             }
@@ -1260,7 +1261,8 @@ impl App {
         if now != held || !open || learned {
             match &self.options {
                 Some(m) => {
-                    let px = m.render(crate::game::game().options_key());
+                    if let Some(w) = &self.window { super::options::set_screen_height(w.inner_size().height); }
+                let px = m.render(crate::game::game().options_key());
                     self.set_overlay(Some(px));
                 }
                 None => self.set_overlay(None),
@@ -1306,7 +1308,7 @@ impl App {
     /// The overlay (ARGB, `dialog::OV_W` x `OV_H`), drawn at once.
     fn set_overlay(&mut self, px: Option<Vec<u32>>) {
         if let Some(gl) = &mut self.gl {
-            let (w, h) = (super::dialog::OV_W as u32, super::dialog::OV_H as u32);
+            let (w, h) = px.as_ref().map_or((640, 480), |p| { let sc = (((p.len() / (640 * 480)) as f32).sqrt().round() as u32).clamp(1, 4); (640 * sc, 480 * sc) });
             gl.overlay(px.as_ref().map(|p| (&p[..], w, h)));
             self.overlay_changed = true;
             self.draw();
