@@ -322,7 +322,7 @@ mod unix {
     const H: i32 = 190;
     fn back_c() -> u32 { crate::platform::opt_theme::current().bg & 0x00ff_ffff }
     fn title_c() -> u32 { crate::platform::opt_theme::current().acc & 0x00ff_ffff }
-    fn TEXT -> u32 { crate::platform::opt_theme::current().txt & 0x00ff_ffff }
+    fn text_c() -> u32 { crate::platform::opt_theme::current().txt & 0x00ff_ffff }
     fn edge_c() -> u32 { crate::platform::opt_theme::current().edge & 0x00ff_ffff }
     fn face_c() -> u32 { crate::platform::opt_theme::current().cap & 0x00ff_ffff }
     fn hot_c() -> u32 { crate::platform::opt_theme::current().face & 0x00ff_ffff }
@@ -508,7 +508,7 @@ mod unix {
                 if y + 8 > bottom {
                     break;
                 }
-                text(&mut px, 10, y, line, TEXT);
+                text(&mut px, 10, y, line, text_c());
             }
             if self.failed {
                 for (rect, label) in buttons() {
@@ -525,7 +525,7 @@ mod unix {
                         (x0 + x1 - ttf_width(label, 12.0)) / 2,
                         (y0 + y1 - 8) / 2 + 1,
                         label,
-                        TEXT,
+                        text_c(),
                     );
                 }
             }
