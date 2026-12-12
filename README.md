@@ -1,6 +1,6 @@
 # Motorhead (1998) — Нативный порт на Rust (RU / EN)
 
-![Motorhead Launcher](https://githubusercontent.combridge.png)
+![Motorhead Launcher](https://https://githubusercontent.com/DolphinPS2/motorhead_rust/main/docs/screenshots/bridge.png)
 
 
 Нативный порт культовой аркадной гонки **Motorhead** (1998, Digital Illusions CE / Gremlin) на Rust (`recomp_kit`) для современных **Linux** и **Windows** с полным русским и английским интерфейсом.
