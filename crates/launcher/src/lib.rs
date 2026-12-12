@@ -98,7 +98,7 @@ fn _unused_tr_opt(t: &str, l: Lang) -> String {
 pub fn run(l: Launcher) -> eframe::Result {
     win32::game::set(l.game);
     let (size, min) = l.look.window_size();
-    let mut viewport = egui::ViewportBuilder::default()
+    let mut viewport = egui::ViewportBuilder::default().with_app_id("motorhead-rust")
         .with_title(format!("{} — Лаунчер", win32::game::id().title))
         .with_inner_size(size)
         .with_min_inner_size(min);

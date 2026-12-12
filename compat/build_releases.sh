@@ -103,7 +103,7 @@ cat "$OUT/${PKG}-${VER}-gui-installer.tar.gz" >> "$OUT/${PKG}-${VER}-linux.run"
 chmod +x "$OUT/${PKG}-${VER}-linux.run"
 
 # 5. AppImage (if appimagetool is installed)
-if command -v appimagetool >/dev/null 2>&1; then
+if false && command -v appimagetool >/dev/null 2>&1; then
     APPDIR="$TMP/AppDir"
     cp -a "$FHS/usr" "$APPDIR/"
     cp -f "$ROOT/compat/motorhead-rust.desktop" "$APPDIR/"

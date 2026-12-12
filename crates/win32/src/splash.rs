@@ -24,13 +24,13 @@ mod win {
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
     static WINDOW: AtomicIsize = AtomicIsize::new(0);
-    static text_c(): AtomicIsize = AtomicIsize::new(0);
+    static TEXT: AtomicIsize = AtomicIsize::new(0);
     static BUTTON: AtomicIsize = AtomicIsize::new(0);
     /// we close it (the game starts, or the player read an error): not the player quitting
     static OURS: AtomicBool = AtomicBool::new(false);
     static THREAD: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
 
-    const close_s()_ID: usize = 1;
+    const CLOSE_ID: usize = 1;
 
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain([0]).collect()
@@ -81,7 +81,7 @@ mod win {
     unsafe fn run(ready: std::sync::mpsc::Sender<()>) {
         unsafe {
             // as winit does: the game's window must see the display's real pixels
-            SetProcessDpiAwarenessContext(DPI_AWARENESS_CONtext_c()_PER_MONITOR_AWARE_V2);
+            SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
             let px = |v: i32| v * GetDpiForSystem() as i32 / 96;
             let inst = GetModuleHandleW(std::ptr::null());
             let class = wide("FcopSplash");
@@ -193,7 +193,7 @@ mod win {
                 255,
                 100,
                 28,
-                close_s()_ID,
+                CLOSE_ID,
                 normal,
             );
             text_c().store(text as isize, Ordering::Release);
@@ -216,7 +216,7 @@ mod win {
     unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         unsafe {
             match msg {
-                WM_COMMAND if wp & 0xffff == close_s()_ID => {
+                WM_COMMAND if wp & 0xffff == CLOSE_ID => {
                     DestroyWindow(hwnd);
                     0
                 }
@@ -320,8 +320,8 @@ mod unix {
     /// 8x8 font).
     const W: i32 = 320;
     const H: i32 = 190;
-    fn back_c() -> u32 { crate::platform::opt_theme::current().panel & 0x00ff_ffff }
-    fn title_c() -> u32 { crate::platform::opt_theme::current().mark & 0x00ff_ffff }
+    fn back_c() -> u32 { crate::platform::opt_theme::current().bg & 0x00ff_ffff }
+    fn title_c() -> u32 { crate::platform::opt_theme::current().acc & 0x00ff_ffff }
     fn text_c() -> u32 { crate::platform::opt_theme::current().txt & 0x00ff_ffff }
     fn edge_c() -> u32 { crate::platform::opt_theme::current().edge & 0x00ff_ffff }
     fn face_c() -> u32 { crate::platform::opt_theme::current().cap & 0x00ff_ffff }
@@ -498,7 +498,7 @@ mod unix {
             for x in 0..W { px[x as usize] = title_c(); px[(W + x) as usize] = title_c(); px[((H - 1) * W + x) as usize] = edge_c(); }
             for y in 0..H { px[(y * W) as usize] = edge_c(); px[(y * W + W - 1) as usize] = edge_c(); }
             text_px(&mut px, 14, 9, &crate::game::id().title.to_uppercase(), title_c(), 18.0);
-            for c in 0..24 { for r in 0..2 { if (c + r) % 2 == 0 { for dy in 0..3 { for dx in 0..4 { px[((29 + r * 3 + dy) * W + 14 + c * 4 + dx) as usize] = if c % 4 < 2 { title_c() } else { 0x00_97a7 }; } } } } }
+            for c in 0..24 { for r in 0..2 { if (c + r) % 2 == 0 { for dy in 0..3 { for dx in 0..4 { px[((29 + r * 3 + dy) * W + 14 + c * 4 + dx) as usize] = if c % 4 < 2 { title_c() } else { crate::platform::opt_theme::current().w2 & 0x00ff_ffff }; } } } } }
             for x in 12..W - 12 { px[(24 * W + x) as usize] = edge_c(); }
             let bottom = if self.failed { buttons()[0].0[1] - 6 } else { H - 10 };
             for (i, line) in wrap(&self.text, W - 20).iter().enumerate() {
@@ -607,7 +607,7 @@ mod unix {
                 } if self.failed => {
                     let mouse = self.at();
                     match buttons().into_iter().find(|&(r, _)| inside(r, mouse)) {
-                        Some((_, close_s())) => el.exit(),
+                        Some((_, CLOSE)) => el.exit(),
                         Some(_) => open_folder(),
                         None => {}
                     }

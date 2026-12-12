@@ -1,192 +1,104 @@
 #!/usr/bin/env python3
-import os, sys, json, glob, fcntl, tarfile, subprocess, urllib.request
+import json, os, socket, subprocess, sys, threading, urllib.request
 from pathlib import Path
-from PySide6.QtWidgets import QApplication, QSystemTrayIcon, QMenu, QMessageBox
-from PySide6.QtGui import QIcon, QAction, QPixmap, QPainter, QColor, QFont
-from PySide6.QtCore import QTimer, QThread, Signal, Qt
-from PySide6.QtNetwork import QLocalServer, QLocalSocket
+from PySide6.QtCore import Qt, QTimer, Signal, QObject
+from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
-APP_NAME = "motorhead-rust"
-CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / APP_NAME
-DATA_DIR = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / APP_NAME
-CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-DATA_DIR.mkdir(parents=True, exist_ok=True)
+APP_DIR = Path(__file__).resolve().parent
+REPO = "DolphinPS2/motorhead_rust"
+LOCK_PORT = 47831
 
-VER_FILE = DATA_DIR / "installed_version.txt"
-LOCK_FILE = DATA_DIR / "tray.lock"
-SOCKET_NAME = f"{APP_NAME}-tray-ipc"
-
-GH_HOST = "https://api." + "github.com"
-GH_PATH = "/repos/DolphinPS2/motorhead_rust/releases/latest"
-API_URL = GH_HOST + GH_PATH
-
-def get_bin_dir():
-    script_dir = Path(__file__).resolve().parent
-    if (script_dir / "motorhead").exists():
-        return script_dir
-    sys_dir = Path("/usr/share") / APP_NAME
-    if (sys_dir / "motorhead").exists():
-        return sys_dir
-    dist_dirs = sorted(glob.glob(str(script_dir / "dist" / "motorhead-*-linux-x64")))
-    if dist_dirs:
-        return Path(dist_dirs[-1])
-    return script_dir
-
-def get_local_ver():
-    if VER_FILE.exists():
-        return VER_FILE.read_text(encoding="utf-8").strip()
-    for p in get_bin_dir().name.split("-"):
-        if p.startswith("v"):
-            return p
-    return "v0.11.0"
-
-def make_tray_icon():
-    pix = QPixmap(64, 64)
-    pix.fill(Qt.transparent)
-    p = QPainter(pix)
+def make_icon() -> QIcon:
+    pm = QPixmap(64, 64)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
     p.setRenderHint(QPainter.Antialiasing)
-    p.setBrush(QColor("#1E1E24"))
-    p.setPen(QColor("#E63946"))
-    p.drawRoundedRect(2, 2, 60, 60, 14, 14)
-    p.setPen(QColor("#F1FAEE"))
-    p.setFont(QFont("Sans", 22, QFont.Bold))
-    p.drawText(pix.rect(), Qt.AlignCenter, "MH")
+    p.setBrush(QColor("#0D1117"))
+    p.setPen(QPen(QColor("#00E5FF"), 4))
+    p.drawRoundedRect(4, 4, 56, 56, 12, 12)
+    p.setPen(QPen(QColor("#00E5FF"), 3))
+    p.drawLine(16, 14, 13, 52)
+    p.setPen(Qt.NoPen)
+    for c in range(5):
+        for r in range(4):
+            wy = int(__import__("math").sin(c * 0.9) * 2)
+            x = 19 + c * 7 - r
+            y = 15 + r * 6 + wy
+            p.setBrush(QColor("#00E5FF") if (c + r) % 2 == 0 else QColor("#212936"))
+            p.drawRect(x, y, 7, 6)
     p.end()
-    return QIcon(pix)
+    return QIcon(pm)
 
-def run_bin(name):
-    bdir = get_bin_dir()
-    exe = bdir / name
-    if not exe.exists():
-        return
-    if os.access(exe, os.W_OK):
-        os.chmod(exe, 0o755)
-    env = os.environ.copy()
-    env["MOTORHEAD_PRESENT"] = "0"
-    subprocess.Popen([str(exe)], cwd=str(bdir), env=env)
-
-class UpdateWorker(QThread):
-    finished_ok = Signal(str)
-    no_updates = Signal(str)
-    error = Signal(str)
-
-    def run(self):
-        try:
-            req = urllib.request.Request(API_URL, headers={"User-Agent": "Motorhead-RU-Tray"})
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                data = json.loads(resp.read().decode())
-            tag = data.get("tag_name", "")
-            cur = get_local_ver()
-            if not tag or tag == cur:
-                self.no_updates.emit(cur)
-                return
-            asset_url = next(
-                (a["browser_download_url"] for a in data.get("assets", [])
-                 if "linux" in a["name"] and a["name"].endswith(".tar.gz")),
-                None
-            )
-            if not asset_url:
-                self.no_updates.emit(cur)
-                return
-            upd_dir = DATA_DIR / "updates"
-            upd_dir.mkdir(parents=True, exist_ok=True)
-            tgz = upd_dir / f"motorhead-{tag}-linux-x64.tar.gz"
-            urllib.request.urlretrieve(asset_url, str(tgz))
-            with tarfile.open(str(tgz), "r:gz") as tf:
-                tf.extractall(str(upd_dir))
-            tgz.unlink(missing_ok=True)
-            VER_FILE.write_text(tag, encoding="utf-8")
-            self.finished_ok.emit(tag)
-        except Exception as e:
-            self.error.emit(str(e))
+class Bridge(QObject):
+    msg = Signal(str, str)
 
 def main():
-    lock_fd = open(LOCK_FILE, "w")
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
-        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except IOError:
-        sock = QLocalSocket()
-        sock.connectToServer(SOCKET_NAME)
-        if sock.waitForConnected(500):
-            sock.write(b"SHOW")
-            sock.waitForBytesWritten(500)
-            sock.disconnectFromServer()
-        sys.exit(0)
+        sock.bind(("127.0.0.1", LOCK_PORT))
+        sock.listen(1)
+    except OSError:
+        subprocess.Popen([str(APP_DIR / "motorhead-launcher")], cwd=str(APP_DIR))
+        return
 
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
+    bridge = Bridge()
+    bridge.msg.connect(lambda title, text: QMessageBox.information(None, title, text))
 
-    server = QLocalServer()
-    QLocalServer.removeServer(SOCKET_NAME)
-    server.listen(SOCKET_NAME)
-    server.newConnection.connect(lambda: run_bin("motorhead-launcher"))
-
-    icon = make_tray_icon()
-    tray = QSystemTrayIcon(app)
-    tray.setIcon(icon)
-    tray.setToolTip(f"Motorhead 1998 RU ({get_local_ver()})")
-
+    tray = QSystemTrayIcon(make_icon(), app)
+    tray.setToolTip("Motorhead (1998) RU")
     menu = QMenu()
-    act_play = QAction("▶ Играть (Motorhead)", menu)
-    act_lnch = QAction("⚙ Открыть лаунчер", menu)
-    act_upd  = QAction("↻ Проверить обновления GitHub", menu)
-    act_exit = QAction("✕ Выход из трея", menu)
 
-    worker = None
+    def run_launcher():
+        subprocess.Popen([str(APP_DIR / "motorhead-launcher")], cwd=str(APP_DIR))
 
-    def start_update(silent=True):
-        nonlocal worker
-        if worker and worker.isRunning():
-            return
-        act_upd.setEnabled(False)
-        worker = UpdateWorker()
+    def run_game():
+        subprocess.Popen([str(APP_DIR / "motorhead")], cwd=str(APP_DIR))
 
-        def on_ok(tag):
-            act_upd.setEnabled(True)
-            tray.setToolTip(f"Motorhead 1998 RU ({tag})")
-            if silent:
-                tray.showMessage("Motorhead обновлён!", f"Версия {tag} загружена в {DATA_DIR}", icon, 4000)
-            else:
-                QMessageBox.information(None, "Motorhead", f"Версия {tag} загружена в:
-{DATA_DIR / "updates"}")
+    def check_updates():
+        def worker():
+            try:
+                url = f"https://github.com{REPO}/releases/latest"
+                req = urllib.request.Request(url, headers={"User-Agent": "motorhead-rust-tray"})
+                with urllib.request.urlopen(req, timeout=8) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                tag = data.get("tag_name", "")
+                assets = data.get("assets", [])
+                dl = next((a["browser_download_url"] for a in assets if a["name"].endswith(".tar.gz") and "gui" not in a["name"]), None)
+                if not dl:
+                    bridge.msg.emit("Motorhead", f"Актуальная версия: {tag or "v0.11.0"}")
+                    return
+                dest = Path.home() / "Загрузки" / f"motorhead-{tag}.tar.gz"
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                urllib.request.urlretrieve(dl, dest)
+                bridge.msg.emit("Motorhead", f"Версия {tag} загружена в: {dest}")
+            except Exception as e:
+                bridge.msg.emit("Motorhead", f"Ошибка проверки обновлений: {e}")
+        threading.Thread(target=worker, daemon=True).start()
 
-        def on_none(cur):
-            act_upd.setEnabled(True)
-            if not silent:
-                QMessageBox.information(None, "Motorhead", f"Установлена актуальная версия: {cur}")
+    a_launch = QAction("Открыть лаунчер", menu)
+    a_launch.triggered.connect(run_launcher)
+    a_play = QAction("Играть сразу", menu)
+    a_play.triggered.connect(run_game)
+    a_upd = QAction("Проверить обновления", menu)
+    a_upd.triggered.connect(check_updates)
+    a_exit = QAction("Выход", menu)
+    a_exit.triggered.connect(app.quit)
 
-        def on_err(msg):
-            act_upd.setEnabled(True)
-            if not silent:
-                QMessageBox.warning(None, "Motorhead", f"Ошибка проверки обновлений:
-{msg}")
-
-        worker.finished_ok.connect(on_ok)
-        worker.no_updates.connect(on_none)
-        worker.error.connect(on_err)
-        worker.start()
-
-    act_play.triggered.connect(lambda: run_bin("motorhead"))
-    act_lnch.triggered.connect(lambda: run_bin("motorhead-launcher"))
-    act_upd.triggered.connect(lambda: start_update(silent=False))
-    act_exit.triggered.connect(app.quit)
-
-    menu.addAction(act_play)
-    menu.addAction(act_lnch)
+    menu.addAction(a_launch)
+    menu.addAction(a_play)
     menu.addSeparator()
-    menu.addAction(act_upd)
+    menu.addAction(a_upd)
     menu.addSeparator()
-    menu.addAction(act_exit)
+    menu.addAction(a_exit)
 
     tray.setContextMenu(menu)
-    tray.activated.connect(lambda r: run_bin("motorhead-launcher") if r == QSystemTrayIcon.Trigger else None)
+    tray.activated.connect(lambda reason: run_launcher() if reason == QSystemTrayIcon.Trigger else None)
     tray.show()
 
-    def boot_flow():
-        start_update(silent=True)
-        run_bin("motorhead-launcher")
-
-    QTimer.singleShot(300, boot_flow)
+    QTimer.singleShot(100, run_launcher)
     sys.exit(app.exec())
 
 if __name__ == "__main__":

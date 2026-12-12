@@ -319,6 +319,17 @@ fn bold(p: &Painter, at: Pos2, g: &Gal, col: Color32) { let w = (g.size().y / 28
 fn slanted(r: Rect) -> Pts { let lean = 9.0_f32.min(r.height() * 0.3); vec![pos2(r.left() + lean, r.top()), pos2(r.right(), r.top()), pos2(r.right() - lean, r.bottom()), pos2(r.left(), r.bottom())] }
 pub fn icon() -> egui::IconData {
     const N: usize = 64; let mut rgba = vec![0u8; N * N * 4];
-    for y in 0..N { for x in 0..N { let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5); let ch = |x0: f32| { let dx = fx - x0; let dy = (fy - 32.0).abs(); (dx - (16.0 - dy * 0.8)).abs() < 5.0 && dy < 20.0 && dx > -2.0 }; let px = if ch(14.0) || ch(32.0) { Color32::from_rgb(0, 229, 255) } else { Color32::from_rgb(13, 17, 23) }; rgba[(y * N + x) * 4..][..4].copy_from_slice(&[px.r(), px.g(), px.b(), 255]); } }
+    for y in 0..N { for x in 0..N {
+        let edge = x < 3 || x >= N - 3 || y < 3 || y >= N - 3;
+        let pole = (x as i32 + (y as f32 * 0.08) as i32 - 14).abs() <= 1 && (12..=53).contains(&y);
+        let fx = x as i32 - 17 + ((y as i32 - 14) as f32 * 0.14) as i32;
+        let fy = y as i32 - 14 - ((fx as f32 / 5.5).sin() * 2.0) as i32;
+        let in_flag = (0..35).contains(&fx) && (0..24).contains(&fy);
+        let cell_on = ((fx / 7) + (fy / 6)) % 2 == 0;
+        let px = if edge || pole || (in_flag && cell_on) { Color32::from_rgb(0, 229, 255) }
+                 else if in_flag { Color32::from_rgb(28, 36, 48) }
+                 else { Color32::from_rgb(13, 17, 23) };
+        rgba[(y * N + x) * 4..][..4].copy_from_slice(&[px.r(), px.g(), px.b(), 255]);
+    } }
     egui::IconData { rgba, width: N as u32, height: N as u32 }
 }

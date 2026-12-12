@@ -579,18 +579,18 @@ impl Menu {
         let th = super::opt_theme::current();
         
         let mut cv = Canvas {
-            px: vec![th.dim; (OV_W * hd() * OV_H * hd()) as usize],
+            px: vec![0xa805070a; (OV_W * hd() * OV_H * hd()) as usize],
         };
         let p = self.panel();
         cv.fill(p, th.panel);
         for y in p[1]..p[3] { for x in p[0]..p[2] { if (x + y) % 8 == 0 { cv.put(x, y, 0x0c_ffffff); } } }
         cv.frame(p, th.edge);
-        cv.fill([p[0], p[1], p[2], p[1] + 3], th.mark);
-        cv.fill([p[0], p[3] - 2, p[2], p[3]], th.mark);
+        cv.fill([p[0], p[1], p[2], p[1] + 3], th.acc);
+        cv.fill([p[0], p[3] - 2, p[2], p[3]], th.acc);
         cv.fill([p[0] + 12, p[3] - 52, p[2] - 12, p[3] - 51], th.edge);
-        cv.text(p[0] + 14, p[1] + 7, if super::opt_theme::is_en() { "MOTORHEAD // SETTINGS" } else { "MOTORHEAD // НАСТРОЙКИ" }, th.mark, 2);
+        cv.text(p[0] + 14, p[1] + 7, if super::opt_theme::is_en() { "MOTORHEAD // SETTINGS" } else { "MOTORHEAD // НАСТРОЙКИ" }, th.acc, 2);
         for c in 0..18 { for r in 0..2 { if (c + r) % 2 == 0 {
-            let col = if c % 4 < 2 { th.mark } else { 0xff00_7a8c };
+            let col = if c % 4 < 2 { th.acc } else { th.w2 };
             cv.fill([p[2] - 14 - (18 - c) * 6, p[1] + 8 + r * 5, p[2] - 14 - (17 - c) * 6, p[1] + 13 + r * 5], col);
         } } }
         for (k, page) in self.pages.iter().enumerate() {
@@ -598,8 +598,8 @@ impl Menu {
             let on = k == self.page;
             cv.fill(t, if on { th.hot } else { th.cap });
             if on {
-                cv.fill([t[0], t[1], t[2], t[1] + 3], th.mark);
-                cv.frame(t, th.hi);
+                cv.fill([t[0], t[1], t[2], t[1] + 3], th.acc);
+                cv.frame(t, th.hot);
             }
             cv.label(t, &super::opt_theme::tr(page.title), if on { th.txt } else { th.off }, 1, 2);
         }
@@ -615,18 +615,18 @@ impl Menu {
             }
             if sel {
                 cv.frame(rr, th.edge);
-                cv.fill([rr[0] + 3, rr[1] + 5, rr[0] + 7, rr[3] - 5], th.mark);
+                cv.fill([rr[0] + 3, rr[1] + 5, rr[0] + 7, rr[3] - 5], th.acc);
             }
             let Some(r) = rows.get(k) else {
                 let btn = [(rr[0] + rr[2]) / 2 - 80, rr[1] + 3, (rr[0] + rr[2]) / 2 + 80, rr[3] - 3];
                 cv.fill(btn, if sel { th.hot } else { th.cap });
-                cv.frame(btn, if sel { th.mark } else { th.edge });
+                cv.frame(btn, if sel { th.acc } else { th.edge });
                 cv.label(btn, if super::opt_theme::is_en() { "CLOSE" } else { "ЗАКРЫТЬ" }, th.txt, 1, scale);
                 continue;
             };
             let v = value_rect(rr);
             cv.fill([v[0] - 6, v[1] + 3, v[2] + 6, v[3] - 3], th.cap);
-            cv.frame([v[0] - 6, v[1] + 3, v[2] + 6, v[3] - 3], if sel { th.mark } else { th.edge });
+            cv.frame([v[0] - 6, v[1] + 3, v[2] + 6, v[3] - 3], if sel { th.acc } else { th.edge });
             cv.label([rr[0] + 12, rr[1], rr[2], rr[3]], &super::opt_theme::tr(r.name), th.txt, 0, scale);
             if let Kind::Bind(text, ..) | Kind::Learn(text, ..) = &r.kind {
                 if self.capture == Some(k) {
@@ -635,25 +635,25 @@ impl Menu {
                     } else {
                         if super::opt_theme::is_en() { "Press..." } else { "Нажмите..." }
                     };
-                    cv.label(v, wait, th.mark, 1, scale);
+                    cv.label(v, wait, th.acc, 1, scale);
                 } else {
                     cv.label(v, &text(), th.txt, 1, scale);
                 }
                 continue;
             }
             let (c, i) = self.choices(r);
-            cv.label(v, "<", th.mark, 0, scale);
-            cv.label(v, ">", th.mark, 2, scale);
+            cv.label(v, "<", th.acc, 0, scale);
+            cv.label(v, ">", th.acc, 2, scale);
             if let Some(t) = c.get(i) {
                 cv.label(v, &super::opt_theme::tr(t), th.txt, 1, scale);
             }
         }
         // more rows above or below
         if self.top > 0 {
-            cv.label(self.list_edge(false), "^", th.mark, 1, 1);
+            cv.label(self.list_edge(false), "^", th.acc, 1, 1);
         }
         if self.top + self.shown() < self.count() {
-            cv.label(self.list_edge(true), "v", th.mark, 1, 1);
+            cv.label(self.list_edge(true), "v", th.acc, 1, 1);
         }
         let note = match rows.get(self.sel) {
             Some(Row {
@@ -680,8 +680,8 @@ impl Menu {
             .max()
             .unwrap_or(1) as i32;
         let h = (TOP + most * ROW_H + BOTTOM).min(MAX_H);
-        let (x, y) = ((OV_W - th.panel_W) / 2, (OV_H - h) / 2);
-        [x, y, x + th.panel_W, y + h]
+        let (x, y) = ((OV_W - PANEL_W) / 2, (OV_H - h) / 2);
+        [x, y, x + PANEL_W, y + h]
     }
 
     /// The page's rows fit at full size.
@@ -746,7 +746,7 @@ impl Menu {
     }
 }
 
-const th.panel_W: i32 = 620;
+const PANEL_W: i32 = 620;
 const ROW_H: i32 = 32;
 const ROW_H_SMALL: i32 = 18;
 /// the rows' start below the panel's top (under the tabs), the room under them (notes)
@@ -782,16 +782,6 @@ fn inset(r: [i32; 4], d: i32) -> [i32; 4] {
     [r[0] + d, r[1] + d, r[2] - d, r[3] - d]
 }
 
-const th.dim: u32 = 0xa805_070a;
-const th.panel: u32 = 0xf50d_1117;
-const th.cap: u32 = 0xff16_1b22;
-const th.edge: u32 = 0xff30_363d;
-const th.hi: u32 = 0xff00_e5ff;
-const th.face: u32 = 0xff1c_222b;
-const th.hot: u32 = 0xff13_2d38;
-const th.txt: u32 = 0xfff5_f7fa;
-const th.off: u32 = 0xff8b_949e;
-const th.mark: u32 = 0xff00_e5ff;
 
 struct Canvas {
     px: Vec<u32>,
