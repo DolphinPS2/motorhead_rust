@@ -47,7 +47,7 @@ mod win {
     }
 
     pub fn status(text: &str) {
-        let h = text_c().load(Ordering::Acquire);
+        let h = TEXT.load(Ordering::Acquire);
         if h != 0 {
             let w = wide(text);
             unsafe { SetWindowTextW(h as HWND, w.as_ptr()) };
@@ -58,7 +58,7 @@ mod win {
         OURS.store(true, Ordering::Release);
         let h = WINDOW.load(Ordering::Acquire);
         if h != 0 {
-            unsafe { PostMessageW(h as HWND, WM_close_s(), 0, 0) };
+            unsafe { PostMessageW(h as HWND, WM_CLOSE, 0, 0) };
         }
     }
 
@@ -89,7 +89,7 @@ mod win {
                 lpfnWndProc: Some(proc_),
                 hInstance: inst,
                 hCursor: LoadCursorW(std::ptr::null_mut(), IDC_ARROW),
-                hbrBackground: (COLOR_BTNface_c() + 1) as usize as HBRUSH,
+                hbrBackground: (COLOR_BTNFACE + 1) as usize as HBRUSH,
                 lpszClassName: class.as_ptr(),
                 ..std::mem::zeroed()
             };
@@ -196,7 +196,7 @@ mod win {
                 CLOSE_ID,
                 normal,
             );
-            text_c().store(text as isize, Ordering::Release);
+            TEXT.store(text as isize, Ordering::Release);
             BUTTON.store(button as isize, Ordering::Release);
             WINDOW.store(hwnd as isize, Ordering::Release);
             SetForegroundWindow(hwnd);
@@ -207,7 +207,7 @@ mod win {
                 DispatchMessageW(&msg);
             }
             WINDOW.store(0, Ordering::Release);
-            text_c().store(0, Ordering::Release);
+            TEXT.store(0, Ordering::Release);
             DeleteObject(big as HGDIOBJ);
             DeleteObject(normal as HGDIOBJ);
         }
@@ -220,7 +220,7 @@ mod win {
                     DestroyWindow(hwnd);
                     0
                 }
-                WM_close_s() => {
+                WM_CLOSE => {
                     DestroyWindow(hwnd);
                     0
                 }
@@ -322,7 +322,7 @@ mod unix {
     const H: i32 = 190;
     fn back_c() -> u32 { crate::platform::opt_theme::current().bg & 0x00ff_ffff }
     fn title_c() -> u32 { crate::platform::opt_theme::current().acc & 0x00ff_ffff }
-    fn text_c() -> u32 { crate::platform::opt_theme::current().txt & 0x00ff_ffff }
+    fn TEXT -> u32 { crate::platform::opt_theme::current().txt & 0x00ff_ffff }
     fn edge_c() -> u32 { crate::platform::opt_theme::current().edge & 0x00ff_ffff }
     fn face_c() -> u32 { crate::platform::opt_theme::current().cap & 0x00ff_ffff }
     fn hot_c() -> u32 { crate::platform::opt_theme::current().face & 0x00ff_ffff }
@@ -508,7 +508,7 @@ mod unix {
                 if y + 8 > bottom {
                     break;
                 }
-                text(&mut px, 10, y, line, text_c());
+                text(&mut px, 10, y, line, TEXT);
             }
             if self.failed {
                 for (rect, label) in buttons() {
@@ -525,7 +525,7 @@ mod unix {
                         (x0 + x1 - ttf_width(label, 12.0)) / 2,
                         (y0 + y1 - 8) / 2 + 1,
                         label,
-                        text_c(),
+                        TEXT,
                     );
                 }
             }
