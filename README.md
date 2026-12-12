@@ -53,3 +53,20 @@
 
 ## Лицензия
 Код порта распространяется под лицензией **MIT** (см. `LICENSE`). Оригинальные ресурсы игры принадлежат их правообладателям.
+
+---
+
+## English Overview
+
+Native Rust port of the 1998 arcade racer **Motorhead** for Linux and Windows with a bilingual RU/EN launcher, 12 color themes, an animated 3D checkered flag, a HiDPI F10 settings overlay, and a system tray helper.
+
+### Quick Install
+- **Ubuntu / Debian:** `sudo apt install ./motorhead-rust_0.11.0_amd64.deb`
+- **Arch / CachyOS:** `sudo pacman -U motorhead-rust-0.11.0-1-x86_64.pkg.tar.zst`
+- **Snap:** `sudo snap install --dangerous motorhead-rust_0.11.0_amd64.snap`
+- **Linux 1-Click Installer:** `chmod +x motorhead-rust-0.11.0-linux.run && ./motorhead-rust-0.11.0-linux.run`
+- **Windows:** run `motorhead-rust-0.11.0-windows-setup.exe` or extract `motorhead-v0.11.0-windows-x64.zip`.
+
+### Controls & Setup
+- On first launch, select your original disc image (`.cue` + `.bin`) to extract game assets and Ogg audio tracks into `game_files/`.
+- **F10:** open settings overlay | **Alt+Enter:** toggle fullscreen | **F12:** FPS counter.
