@@ -1,5 +1,11 @@
 # Motorhead (1998) — Нативный порт на Rust (RU / EN)
 
+<p align="center">
+  <a href="https://github.com/DolphinPS2/motorhead_rust/releases/download/v0.11.0/motorhead-rust-0.11.0-windows-setup.exe"><img src="https://img.shields.io/badge/Download-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows"/></a>
+  <a href="https://github.com/DolphinPS2/motorhead_rust/releases/download/v0.11.0/motorhead-rust-0.11.0-linux.run"><img src="https://img.shields.io/badge/Download-Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Download Linux"/></a>
+  <a href="https://github.com/DolphinPS2/motorhead_rust/releases/tag/v0.11.0#user-content-assets-list"><img src="https://img.shields.io/badge/All-Releases-2ea44f?style=for-the-badge&logo=github&logoColor=white" alt="Releases"/></a>
+</p>
+
 ![Motorhead Launcher](docs/screenshots/bridge.png)
 
 
